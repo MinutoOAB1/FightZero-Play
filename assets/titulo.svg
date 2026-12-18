@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 728 180" width="728" height="180" role="img" aria-label="FightZero">
+<title>FightZero</title>
+<defs>
+ <linearGradient id="a" x2="0" y2="1">
+   <stop stop-color="#fff"/><stop offset=".52" stop-color="#fffbeb"/><stop offset=".54" stop-color="#fff4df"/><stop offset="1" stop-color="#e5d1ba"/>
+ </linearGradient>
+ <linearGradient id="b" x2=".15" y2="1">
+   <stop stop-color="#ffca56"/><stop offset=".27" stop-color="#ff972d"/><stop offset=".62" stop-color="#ff5926"/><stop offset="1" stop-color="#ec2024"/>
+ </linearGradient>
+ <linearGradient id="flare" x2="1" y2="0"><stop stop-color="#ed1730"/><stop offset=".7" stop-color="#ff7024"/><stop offset="1" stop-color="#fff6bc"/></linearGradient>
+ <path id="fight" fill-rule="evenodd" d="M-24 0H77L72 26H32V49H67L61 74H32V126L0 132V12Z
+ M80 0H111V126H80Z
+ M135 0H202L197 26H152L148 30V96L152 100H171V75H158V52H202V112L187 126H132L117 111V18Z
+ M209 0H240V49H262V0H293V126H262V75H240V126H209Z
+ M298 0H384L379 26H355V126H323V26H298Z"/>
+ <path id="zero" fill-rule="evenodd" d="M391 0H474V23L427 100H472L466 126H386V104L434 26H386Z
+ M480 0H555L550 26H511V49H546L541 74H511V100H555L549 126H480Z
+ M560 0H630L647 16V64L632 79L654 126H618L601 83H592V126H560Z M592 26V58H612L616 54V30L612 26Z
+ M673 -3H730L748 15V106L726 128H671L652 109V19Z M688 24L684 29V96L689 101H711L716 96V29L711 24Z"/>
+ <g id="all"><use xlink:href="#fight"/><use xlink:href="#zero"/></g>
+</defs>
+<g transform="matrix(.858 0 -.235 1 53 22)" stroke-linejoin="round">
+ <use xlink:href="#all" y="6" fill="#0a1020" stroke="#0a1020" stroke-width="11"/>
+ <use xlink:href="#all" stroke="#0a1020" stroke-width="9" fill="#0a1020"/>
+ <use xlink:href="#fight" y="5" fill="#796574"/>
+ <use xlink:href="#zero" y="5" fill="#83172b"/>
+ <use xlink:href="#fight" y="-2" fill="url(#a)" stroke="#fff5db" stroke-width="1"/>
+ <use xlink:href="#zero" y="-2" fill="url(#b)" stroke="#ff9e46" stroke-width="1"/>
+ <path fill="#fff9d9" d="M395 -2H474V1H390ZM481 -2H555V1H480ZM561 -2H630L643 12 627 1H560ZM672 -5H730L744 10 726 -2H670Z"/>
+</g>
+<path fill="#0a1020" d="M582 171 721 3 598 173Z"/>
+<path fill="#fff3cd" d="M579 173 722 2 598 168Z"/>
+<path fill="url(#flare)" d="M551 170 720 5 568 169Z"/>
+<path fill="url(#flare)" d="M4 68 82 68 22 76ZM2 88 117 82 12 98ZM4 111 53 102 10 113Z"/>
+</svg>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#0b101e">
+  <title>FightZero</title>
+  <link rel="preload" href="assets/capa.webp" as="image" fetchpriority="high">
+  <link rel="icon" href="assets/selo.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="protan" color-interpolation-filters="sRGB"><feColorMatrix values=".86 .12 .02 0 0   -.18 1.15 .03 0 0   .36 -.31 .95 0 0   0 0 0 1 0"/></filter>
+    <filter id="deutan" color-interpolation-filters="sRGB"><feColorMatrix values="1.07 -.12 .05 0 0   .09 .89 .02 0 0   -.24 .46 .78 0 0   0 0 0 1 0"/></filter>
+    <filter id="tritan" color-interpolation-filters="sRGB"><feColorMatrix values=".97 -.31 .34 0 0   .05 1.15 -.2 0 0   .11 .22 .67 0 0   0 0 0 1 0"/></filter>
+  </defs></svg>
+  <main id="stage" aria-label="FightZero">
+    <canvas id="battle" width="1920" height="1080" hidden></canvas>
+    <canvas id="eclipse" width="1920" height="1080" hidden aria-hidden="true"></canvas>
+    <canvas id="foreground" width="1920" height="1080" hidden aria-hidden="true"></canvas>
+    <canvas id="hud" width="1920" height="1080" hidden></canvas>
+    <div id="screen"></div>
+    <section id="lab-six" hidden aria-label="Comandos de treinamento"></section>
+    <canvas id="film" width="1920" height="1080" hidden aria-label="Cena de combate. Enter para pular"></canvas>
+    <div id="notice" role="status"></div>
+  </main>
+  <noscript>Ative o JavaScript do navegador para jogar FightZero.</noscript>
+  <script src="js/data.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/prisma.js"></script>
+  <script src="js/impactos.js"></script>
+  <script src="js/elementos.js"></script>
+  <script src="js/kairo.js"></script>
+  <script src="js/sons-poderes.js"></script>
+  <script src="js/ressonancia.js"></script>
+  <script src="js/sintoniaFX.js"></script>
+  <script src="js/som-y.js"></script>
+  <script src="js/pulso-som.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/lines.js"></script>
+  <script src="js/elenco.js"></script>
+  <script src="js/voices.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/fighters.js"></script>
+  <script>V.drawClassic=V.drawFighter</script>
+  <script src="js/models.js"></script>
+  <script src="js/poses.js"></script>
+  <script src="js/atlas.js"></script>
+  <script src="js/ascensao.js"></script>
+  <script src="js/anatomia.js"></script>
+  <script src="js/ignicao.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/hd.js"></script>
+  <script src="js/poderes.js"></script>
+  <script src="js/arena.js"></script>
+  <script src="js/inspector.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/interface.js"></script>
+  <script src="js/cinema.js"></script>
+  <script src="js/studio.js"></script>
+  <script src="js/rivais.js"></script>
+  <script src="js/selecao.js"></script>
+  <script src="js/vitoria.js"></script>
+  <script src="js/palco.js"></script>
+  <script src="js/brasa.js"></script>
+  <script src="js/luz.js"></script>
+  <script src="js/desafio.js"></script>
+  <script src="js/constelacao.js"></script>
+  <script src="js/luz-elenco.js"></script>
+  <script src="js/efeitos-elenco.js"></script>
+  <script src="js/provocacoes.js"></script>
+  <script src="js/tempera.js"></script>
+  <script src="js/ruptura.js"></script>
+  <script src="js/poses-integral.js"></script>
+  <script src="js/fornalha.js"></script>
+  <script src="js/afinidades.js"></script>
+  <script src="js/posturas.js"></script>
+  <script src="js/convergencia.js"></script>
+  <script src="js/corpo.js"></script>
+  <script src="js/apice.js"></script>
+  <script src="js/passos.js"></script>
+  <script src="js/auge.js"></script>
+  <script src="js/pulso.js"></script>
+  <script src="js/impulso.js"></script>
+  <script src="js/impulso-tecido.js"></script>
+  <script src="js/paisagens.js"></script>
+  <script src="js/entradas.js"></script>
+  <script src="js/sol-combate.js"></script>
+  <script src="js/classico.js"></script>
+  <script src="js/sol-som.js"></script>
+  <script src="js/sol-audio.js"></script>
+  <script src="js/sol-plasma.js"></script>
+  <script src="js/sol-visual.js"></script>
+  <script src="js/impulso-elenco.js"></script>
+  <script src="js/impulso-tecido-elenco.js"></script>
+  <script src="js/arrasto-fichas.js"></script>
+  <script src="js/arrasto.js"></script>
+  <script src="js/pixi.min.js"></script>
+  <script src="js/eclipse-arena.js"></script>
+  <script src="js/eclipse-mov.js"></script>
+  <script src="js/eclipse-sol.js"></script>
+  <script src="js/eclipse-poderes.js"></script>
+  <script src="js/eclipse-corpo.js"></script>
+  <script src="js/eclipse.js"></script>
+  <script src="js/seis-fichas.js"></script>
+  <script src="js/seis-elenco.js"></script>
+  <script src="js/seis-arte.js"></script>
+  <script src="js/tita.js"></script>
+  <script src="js/epicentro.js"></script>
+  <script src="js/seis.js"></script>
+  <script src="js/classico-interface.js"></script>
+  <script src="js/estopim-fichas.js"></script>
+  <script src="js/estopim-banco.js"></script>
+  <script src="js/estopim-som.js"></script>
+  <script src="js/estopim.js"></script>
+  <script src="js/agarrao.js"></script>
+  <script src="js/fluxo-fichas.js"></script>
+  <script src="js/fluxo.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

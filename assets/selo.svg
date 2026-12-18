@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256" role="img" aria-label="FightZero">
+<defs><linearGradient id="hot" x2=".2" y2="1"><stop stop-color="#ffbd47"/><stop offset=".52" stop-color="#ff6024"/><stop offset="1" stop-color="#ec2031"/></linearGradient></defs>
+<rect x="1" y="1" width="98" height="98" rx="20" fill="#090f20" stroke="#313749" stroke-width="2"/>
+<path fill="#fff8e9" d="M10 20H55L51 34H33L31 44H47L44 57H28L23 81 7 85 20 26Z"/>
+<path fill="url(#hot)" d="M60 20H96L93 32 56 66H86L82 80H31L34 67 72 34H56Z"/>
+<path fill="#ff472b" d="M5 50 34 48 9 55Z"/>
+</svg>
