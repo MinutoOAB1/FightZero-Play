@@ -373,7 +373,8 @@
     const k=e.move;
     if(k==='super'&&V.R30.sound(s,e,play))return true;
     if(e.damage&&['hit','counter','punish'].includes(e.type)){
-      const end=e.hitTotal===e.hitIndex&&e.hitIndex>0;
+      // Contatos únicos também encerram a técnica, inclusive perto da parede.
+      const end=e.hitTotal?e.hitIndex===e.hitTotal:['special','rush','skill'].includes(k);
       play('fire',end?.48:.29,end?.68:1.26,0,.14);
       play('fzForte',end?.69:.5,end?.78:1.05,.002,.12);
       play('sub',end?.5:.24,end?.79:1.02,.013,.16);

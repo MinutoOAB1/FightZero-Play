@@ -61,7 +61,12 @@
     }
     effect(name,index=0){
       const versions=effectsHD[name],take=index%versions.length,key=name+':'+take;
-      if(!this.bank.has(key))this.bank.set(key,(V.Sons34?.takes[name]?decode34:V.SomY?.[name]?decodeY:V.decodeHD)(this.ctx,versions[take]));
+      if(!this.bank.has(key)){
+        const decode=V.Sons34?.takes[name]?decode34:V.SomY?.[name]?decodeY:V.decodeHD;
+        const buffer=decode(this.ctx,versions[take]);
+        if(decode===decode34)V.Sons34.preparar(this.ctx,name,buffer);
+        this.bank.set(key,buffer);
+      }
       return this.bank.get(key);
     }
     // A fila só antecipa o trabalho. Um som pedido antes da vez fica

@@ -667,6 +667,7 @@
       restante:Math.max(0,original-primeira)};
     point.hitIndex=1;
     point.hitTotal=total;
+    point.proximoImpacto=primeira+intervalo;
     return primeira;
   }
 
