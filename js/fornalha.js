@@ -17,7 +17,7 @@
    const list=frames[key], [sx,sy,w,h,dx,dy]=list[limit(Math.floor(i),0,list.length-1)];
    c.save();c.globalAlpha*=limit(k);
    c.translate(x,y);if(a)c.rotate(a);
-   c.drawImage(V.Prisma.fonte(sheets[key]),sx,sy,w,h,dx*s,dy*s,w*s,h*s);
+   V.Pranchas.efeito(c,sheets[key],sx,sy,w,h,dx*s,dy*s,w*s,h*s);
    c.restore();
  }
  function halo(c,x,y,w,h,a){
@@ -57,10 +57,11 @@
    }
    local(c,f,fx*alive);
    if(assist){c.translate(0,-9);c.scale(.92,.92);c.globalAlpha*=.79}
+   const mao=V.Cartum?.emissao?.local(f);
    const launch=ramp(-5,0,t),back=ramp(m.active,m.active+8,t),heat=ramp(-m.startup-1,-1,t);
    if(key==='punho'){
-     const x=m.air?mix(35,126,launch):t<0?mix(28,80,ramp(-8,0,t)):mix(107,92,back);
-     const y=m.air?-107:t<0?mix(-144,-109,ramp(-7,0,t)):mix(-104,-144,back);
+     const x=mao?mao.x:m.air?mix(35,126,launch):t<0?mix(28,80,ramp(-8,0,t)):mix(107,92,back);
+     const y=mao?mao.y:m.air?-107:t<0?mix(-144,-109,ramp(-7,0,t)):mix(-104,-144,back);
      const i=at(age,[-6,-4,-2,0,2,5,8,12]);
      const s=(.324+.172*launch)*(m.air?.86:1);
      if(!front){
@@ -76,8 +77,8 @@
    }else if(key==='solar'){
      const i=at(age,[-8,-6,-3,0,4,7,11]);
      const h=1-back;
-     const reach=mix(20,141,launch)-32*back;
-     const shoulder=mix(-109,-151,launch)+36*back;
+     const reach=mao?.x??(mix(20,141,launch)-32*back);
+     const shoulder=mao?.y??(mix(-109,-151,launch)+36*back);
      if(!front){
        put(c,key,i,reach,shoulder,.65+.18*launch,.97,-.065);
        halo(c,reach,shoulder,94,69,.82*flash*launch*h);
@@ -91,7 +92,7 @@
    }else{
      const i=at(age,[-5,-3,0,3,6,10,14]);
      const s=.65+.31*launch;
-     const x=56+9*launch;
+     const x=mao?limit(mao.x,56,104):56+9*launch;
      if(!front){
        halo(c,48,-4,208,34,.65*flash*heat);
        put(c,key,i,x,0,s,.99);
@@ -137,8 +138,9 @@
    if(age<-5||age>14)return true;
    const foe=V.game.fight?.active(1-f.side);
    const gap=foe?Math.abs(f.x-foe.x):175;
-   const x=air?132+limit(gap-145,-14,43):125+limit(gap-149,-6,53);
-   const y=air?-74:-146;
+   const mao=V.Cartum?.emissao?.local(f);
+   const x=mao?mao.x:air?132+limit(gap-145,-14,43):125+limit(gap-149,-6,53);
+   const y=mao?.y??(air?-74:-146);
    const k=ramp(-6,0,t)*(1-ramp(7,14,age));
    local(c,f,fx);
    if(!front)halo(c,x,y,112,115,.73*k*flash);

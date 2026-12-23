@@ -3,7 +3,7 @@
 'use strict';
 const V=globalThis.V;if(!globalThis.PIXI||!V.EstFichas)return;
 const P=window.PIXI,{min,max,sin,cos,PI,sqrt,abs,pow,exp,floor,ceil,atan2,hypot}=Math
-const y0=720,px=1134,py=451,hit=125
+const y0=720,hit=125;let px=1134,py=451
 
 const A={},sil={},smoke=[],clips=[],stack=[];let f=0,age=0,used=0,depth=0,pool,stage,canvas=null;
 const mat=new P.Matrix(),spriteMat=new P.Matrix()
@@ -128,9 +128,13 @@ function tile(name,i,x,y,ww,hh,ang=0,alpha=1){
  draw(A[name+i],x,y,ww,hh,ang,alpha,b?[.28,.227,.204,.162,.177,.15][i]:.98,b?.51:[.58,.446,.478,.442][i])
 }
 function skin(m,color=null,alpha=1,dx=0,dy=0,mode=null){
- const tex=color?whiteMask(m.name):(sil['cor'+m.name]||A[m.name])
+ const novo=V.Cartum?.filme?.estampa(m.name,!!color,m.velocidade21),tex=novo??(color?whiteMask(m.name):(sil['cor'+m.name]||A[m.name]))
  layer(alpha,()=>{c.translate(m.x+dx,m.y-m.h*.5+dy);c.rotate(m.angle);c.scale(m.dir,1)
- stamp(tex,-m.w*m.anchor,-m.h*.5,m.w,m.h,color?ink(color)[0]:0xffffff)},mode)
+ const w=novo?m.h*tex.width/tex.height:m.w;
+ const ponto=novo&&m.name==='soco0'&&m.mao;
+ const x=ponto?ponto.x-m.x-.944*w:-w*m.anchor;
+ const y=ponto?ponto.y-m.y+(.5-.303)*m.h:-m.h*.5;
+ stamp(tex,x,y,w,m.h,color?ink(color)[0]:0xffffff)},mode)
 }
 const waveInk=['#fff4b5','#ff6516','#ffe680','#ff3315']
 function pressure(x,y,r,opening,opacity,rot=.08){
@@ -196,7 +200,7 @@ const pose=(name,x,y,h,dir=1,angle=0,anchor=.5)=>{
  let img=A[name],w=img.width*h/img.height;return {name,x,y,h,w,dir,angle,anchor}
 }
 
-function knuckle(m,u,v){return {x:m.x+(u-m.anchor)*m.w,y:m.y-(1-v)*m.h}}
+function knuckle(m,u,v){return m.mao??{x:m.x+(u-m.anchor)*m.w,y:m.y-(1-v)*m.h}}
 function kairo(q){
  let z=sin(q*.202),b=sin(q*.139)
  if(q<30||q>=181){
@@ -216,7 +220,7 @@ function kairo(q){
  if(q<119.3)return pose('rastro3',x,y0-10,312)
  if(q<121.3)return pose('ar2',x,y0-26,297)
  if(q<123.8)return pose('soco1',x,y0-9,326)
- return pose('soco0',x,y0,366)
+ return {...pose('soco0',x,y0,366),velocidade21:true}
  }
  if(q<151)return pose('soco0',938+8*sm(141,149,q),y0,366)
  if(q<159)return pose('soco1',942-9*sm(151,159,q),y0,350)
@@ -269,7 +273,7 @@ function pathPoint(q){
 }
 function dash(m,fore,run=619){
  if(f<112||f>=145)return
- let q=sm(112,116),u=span(113,125),fade=1-sm(125,144),p=pathPoint(f),x=p.x,y=p.y
+ let q=sm(112,116),u=span(113,125),fade=1-sm(125,144),p=m.mao??pathPoint(f),x=p.x,y=p.y
  let dx=x-266
  if(!fore){
   layer(q*(1-sm(124,132)),()=>{
@@ -576,7 +580,7 @@ function warm(fx,ids){
  if(!background){
    background=group(fx.stage,0);foreground=group(fx.stage,fx.stage.children.length);
  }
- const renderer=fx.renderer;
+ const renderer=fx.renderer;V.Cartum?.filme?.aquecer(renderer,ids);
  for(const n in books){
    const base=books[n];
    if(base.solarReady)continue;
@@ -607,8 +611,11 @@ function warm(fx,ids){
    const tile=body.tile({im:texture.source.resource,sx,sy,sw,sh,filter,key:sx+'_'+sy+'_'+sw+'_'+sh+'_'+filter});
    renderer.texture.bind(tile.source,0);
  };
- for(const key of Object.keys(V.EstFichas.punho))warmFrame(key);
- for(const id of new Set(ids))if(clips[id]){
+ // Na versão Cartum os recortes de corpo vêm do elenco atual. Manter
+ // o aquecimento de máscaras, pincéis e faíscas em todos os estilos.
+ const cartum=V.Cartum?.on&&V.Prisma.ligada();
+ if(!cartum)for(const key of Object.keys(V.EstFichas.punho))warmFrame(key);
+ for(const id of new Set(ids))if(!cartum&&clips[id]){
    if(id===0&&ids.indexOf(0)===ids.lastIndexOf(0))continue;
    for(const [,key] of clips[id])warmFrame(key);
  }
@@ -771,6 +778,8 @@ function scene(g,actors,i,fore){
  age=f-hit;
  const dir=e?.dir??hero.dir,m=kairo(f),scale=config.scale;
  const ux=e?e.fist-dir*938/scale:hero.x-dir*(f<115?395:m.x)/scale;
+ const ponto=V.Cartum?.emissao?.estopim(hero,m,f,scale);
+ px=ponto?.x??1134;py=ponto?.y??451;
  c.save();c.translate(ux,-y0/scale);c.scale(dir/scale,1/scale);
  if(!e){
   if(f<93)ignition(m,fore);
@@ -788,7 +797,7 @@ function scene(g,actors,i,fore){
  }else if(clips[d.id]){
    const x=(d.x-ux)*scale*dir,y=y0-d.y*scale,o=reaction(d,age,x,y);
    const x0=(e.x-ux)*dir*scale,contact=x0-109;
-   const dx=clamped(contact-px,-85,22);
+   const dx=ponto?0:clamped(contact-px,-85,22);
    ghost={x,y,q:f,d,dir};
    if(age<4.5&&flash>.04){
      if(fore)layer(.72+.28*flash,()=>inkBeat(m,o));

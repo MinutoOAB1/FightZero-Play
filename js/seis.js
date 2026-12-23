@@ -8,7 +8,7 @@
  const label=(dev,side,key)=>V.label(V.prefs[dev][side][key][0]);
  const rows=(s,dev)=>keys.map((k,i)=>'<button type="button" data-player="'+s+'" data-strike="'+i+'" title="'+names[i]+'" aria-label="J'+(s+1)+' '+names[i]+'">'+label(dev,s,k)+'</button>');
  function painel(g){
-   panel.hidden=g.mode!=='training'||g.page!=='play'||!g.info;
+   panel.hidden=g.mode!=='training'||g.page!=='play'||!g.info||!!g.fight?.inspector;
    if(panel.hidden)return;
    const local=g.dummy==='local';
    panel.classList.toggle('local',local);

@@ -198,10 +198,12 @@
    const t=m.age,b=t-peak(m);
    if(!t){fx('inhale',.197,rate[id]*1.23,.63,-.4);fx(themeAt(id,0),.28,1.31,-.53,.12)}
    if(t===13)fx(themeAt(id,1),.28,m.air?1.12:.9,-.6,.31);
-   if(b===-6)fx(m.air||id===3?'sweep':'whip',.258,rate[id],-.93,.43);
+   if(b===-6)fx('fabric',.089,rate[id],-.93,.43);
    if(!b){
-     fx(id===3?'boot':id===2?'slam':'rib',.38,1/mass[id]);
-     fx('sub',.38,.94/mass[id]);
+     fx('plHit'+id,.748,1.07);
+     fx(id===2||id===5?'plK2':'plP2',.66,1/mass[id],0,.143,.005);
+     s.play(s.lib.effect('fzPoder',s.variation('fzPoder')),s.film.sfx,now+.011,.625,.947/mass[id],0,.269,.096);
+     fx('sub',.202,.94/mass[id]);
      fx(themeAt(id,2),.492,m.air?1.09:.92,-.19,.87,.012);
      fx(themeAt(id,0),.255,1.05,-.37,.44,.022);
    }
@@ -220,14 +222,14 @@
  function opening(c,m,p){
    const {air,age:t,id}=m;
    const z=1.09+.06*ease(0,11,t)+.17*ease(11,16,t);
-   const im=sheets[(air?'voo':'chao')+id];
-   if(!im?.naturalWidth)return;
+   const im=sheets[(air?'voo':'chao')+id];if(V.Cartum?.filme?.ativo(id))behind(c,id,t,air);
+   if(!im?.naturalWidth){V.Cartum?.filme?.abertura(c,m,0,0);return}
    const shift=132*ease(-2,7,t)-61;
    c.save();c.translate(960+shift,540+(air?shift*.6:0));c.scale(z,z);
    if(m.side===1&&m.targetId===id)c.filter='hue-rotate(144deg) saturate(1.2)';
    const scale=Math.max(1920/im.naturalWidth,1080/im.naturalHeight);
    const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
-   c.drawImage(V.Prisma.fonte(im),-w*.5,-h*.5,w,h);c.restore();
+   if(!V.Cartum?.filme?.abertura(c,m,-960,-540))c.drawImage(V.Prisma.fonte(im),-w*.5,-h*.5,w,h);c.restore();
    if(t>=11)brush(c,id,0,2,160+(t-11)*545,470,2700,1640,air?.41:-.13,p.effects*ease(10,15,t));
  }
  function strikePose(c,m,i,x,y,size){
@@ -264,7 +266,7 @@
    }
    c.save();c.translate(vx,vy);c.rotate((air?-.16:0)+force*.16+out*(air?1.33:1.06));
    c.scale(-2.76,2.76);c.translate(0,116);
-   V.drawFighter(c,{id:rival,side:1-m.side,hp:800,state:impact?'hit':'idle',dir:-1,x:0,y:b>6?91:0,
+   if(!V.Cartum?.filme?.rival(c,m,b))V.drawFighter(c,{id:rival,side:1-m.side,hp:800,state:impact?'hit':'idle',dir:-1,x:0,y:b>6?91:0,
      vx:0,vy:b<10?9:-6,t:b<0?0:Math.min(18,b+1),remaining:28,phase:'active',move:null},t/60,
      {style:0,separation:258,mirrorSkin:m.side===0&&rival===id});
    c.restore();
@@ -275,7 +277,7 @@
      brush(c,id,+arc,q,tx+48,ty,arc?788:1136,arc?841:518,theta,opacity,air?-1:1);
      if(id===4)brush(c,id,+arc,q,tx-97,ty+46,810,511,theta,.7*opacity,air?-1:1);
    }
-   strikePose(c,m,frame,x,y,s);
+   if(!V.Cartum?.filme?.ataque(c,m,b,x,y,tx,ty,frame))strikePose(c,m,frame,x,y,s);
    if(impact){
      const u=ease(0,9,b),size=(356+355*u)*mass[id];
      glow(c,tx,ty,517,main[id],force*p.flash);

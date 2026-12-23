@@ -67,7 +67,7 @@
     for(let j=keys.length-1;j>0;j--)if(t>=keys[j][0])return keys[j][1];
     return keys[0][1];
   }
-  function corpo(c,f,pose,opts,time){
+  function corpo(c,f,pose,opts,time){if(V.Cartum?.filme?.entrada(c,f.id,pose,opts,f))return;
     if(pose>=0&&P.style===0&&V.Posturas.draw(c,f.id,pose,opts))return;
     let actor=f;
     if(pose!==-5){
@@ -153,7 +153,7 @@
       glow(c,0,0,190,15,team,.68*flash);
       particulas(c,id,t,fx);
     }
-    const [x,y]=mao(id,pose);
+    const [x,y]=V.Cartum?.filme?.palma(id,pose)??mao(id,pose);
     switch(id){
       case 0:{
         if(!front){
@@ -275,7 +275,7 @@
     box(c,grad(c,0,0,0,810,'#020619ac','#07132b39','#09102125','#07091352'),0,0,1600,900);
     c.restore();
     c.translate(800,cam.y);c.scale(cam.z,cam.z);c.translate(-cam.x,0);
-    const twin=f.id===rival.id;
+    const twin=V.idLutador(f)===V.idLutador(rival);
     if(release>0){
       c.save();c.globalAlpha*=ease(.06,.69,release);
       c.translate(rival.x,0);c.scale(rival.dir,1);
@@ -292,10 +292,10 @@
     // A primeira fala dispõe do plano inteiro. Na resposta, os últimos
     // 30 passos ficam reservados para reunir os dois na arena.
     const age=side||still||t<40?t:40+(t-40)*.72;
-    const pose=amostra(id,age),visual={mirrorSkin:twin&&side===1};
-    efeito(c,f,age,pose,false,fx,flash,visual,time);
+    const pose=f.endeavor?(age<15?-1:age<38?-2:age<65?-3:-5):amostra(id,age),visual={mirrorSkin:twin&&side===1};
+    if(!f.endeavor)efeito(c,f,age,pose,false,fx,flash,visual,time);
     corpo(c,f,pose,visual,time);
-    efeito(c,f,age,pose,true,fx,flash,visual,time);
+    if(!f.endeavor)efeito(c,f,age,pose,true,fx,flash,visual,time);
     c.restore();
     return true;
   }
@@ -308,14 +308,14 @@
   }
   function face(c,image,id,x,y,size){
     const sx=id%3*512,sy=Math.floor(id/3)*512;
-    c.drawImage(image,sx+68,sy+30,378,378,x,y,size,size);
+    if(!V.Cartum?.filme?.icone(c,id,x,y,size))c.drawImage(image,sx+68,sy+30,378,378,x,y,size,size);
   }
   function placa(c,g,atlas,clock){
     const {side,t,still}=clock,front=side===0,dir=front?1:-1;
-    const f=g.fight.active(side),id=f.id,team=V.roster[id];
+    const f=g.fight.active(side),id=V.idLutador(f),team=V.roster[id];
     const v=still?1:out(0,14,t)*(1-ease(80,104,t)*side);
     if(!v)return;
-    const accent=cor[id],im=V.Posturas.portraits[id];
+    const accent=cor[id]||team.color,im=V.Posturas.portraits[id]||V.Posturas.portraits[2];
     c.save();c.globalAlpha*=v;
     if(!front){c.translate(1600,0);c.scale(-1,1)}
     c.translate(394*(1-v),0);
@@ -324,12 +324,12 @@
     poly(c,tinta,1012+k,54,1610,54,1610,808,799+k,808);
     c.save();poly(c,null,1022+k,54,1610,54,1610,808,809+k,808);c.clip();
     box(c,grad(c,810,666,1421,29,tinta,accent+'46',accent+'ad'),799,54,820,760);
-    if(im.naturalWidth){
+    if(V.Cartum?.filme?.ativo(id)||im.naturalWidth){
       const w=1376+t*.58,h=w*im.naturalHeight/im.naturalWidth;
       const px=1262-[.482,.512,.464,.55,.539,.473][id]*w;
       c.save();
-      if(side&&g.fight.active(0).id===id)c.filter='hue-rotate(144deg) saturate(1.2)';
-      c.drawImage(im,px,[29,34,-65,49,43,-20][id]-t*.27,w,h);c.restore();
+      if(side&&V.idLutador(g.fight.active(0))===id)c.filter='hue-rotate(144deg) saturate(1.2)';
+      if(!V.Cartum?.filme?.retrato(c,id,1192,305-t*.19,930+t*.66,true))c.drawImage(im,px,[29,34,-65,49,43,-20][id]-t*.27,w,h);c.restore();
     }
     box(c,grad(c,0,272,0,785,'#080c1800','#080c184e','#080c18e0','#080c18fb','#080c18ff'),790,270,820,540);
     c.restore();
@@ -337,7 +337,7 @@
     poly(c,accent,834+k,677,793+k,783,802+k,783);
     c.restore();
     const edge=front?'right':'left',x=(front?1517:83)+dir*190*(1-v);
-    const reserves=g.fight.teams[side].members.filter(m=>m.id!==id&&m.hp>0);
+    const reserves=g.fight.teams[side].members.filter(m=>V.idLutador(m)!==id&&m.hp>0);
     const y=reserves.length?587:616;
     c.save();c.globalAlpha*=v;
     const style=team.role.toUpperCase();
@@ -352,9 +352,9 @@
       const start=front?x-reserves.length*176:x;
       for(let i=0;i<reserves.length;i++){
         const m=reserves[i],u=start+i*176;
-        box(c,cor[m.id],u,y+106,48,48);
-        face(c,atlas,m.id,u+2,y+108,44);
-        label(c,V.roster[m.id].name.toUpperCase(),u+61,y+132,23,marfim,112);
+        box(c,V.roster[V.idLutador(m)].color,u,y+106,48,48);
+        face(c,atlas,V.idLutador(m),u+2,y+108,44);
+        label(c,V.roster[V.idLutador(m)].name.toUpperCase(),u+61,y+132,23,marfim,112);
       }
     }
     c.restore();

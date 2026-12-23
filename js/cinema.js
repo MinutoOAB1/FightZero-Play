@@ -43,7 +43,7 @@
   }
   function dialogue(c,game,atlas){
     const t=game.intro,side=Number(t<=V.replyLength),age=(side?V.replyLength:V.dialogueLength)-t;
-    const id=game.fight.active(side).id,r=V.roster[id],left=side===0;
+    const id=V.idLutador(game.fight.active(side)),r=V.roster[id],left=side===0;
     const text=V.lines[left?game.cast.lead:game.cast.reply][0];
     const anim=P.cinema?ease(age/12):1;
     const rate=P.cinema?age:0;
@@ -59,14 +59,14 @@
     polygon(c,[0,101,921,101,609,799,0,799],'#080d1a');
     c.save();polygon(c,[0,111,902,111,601,790,0,790]);c.clip();
     const hero=portraits[id];
-    if(hero?.naturalWidth){
+    if(V.Cartum?.filme?.ativo(id)||hero?.naturalWidth){
       const wind=id===3;
       const bg=c.createLinearGradient(30,700,720,100);
       bg.addColorStop(0,'#090f23');bg.addColorStop(.68,wind?'#106266':'#902329');
       bg.addColorStop(1,wind?'#53e3be':'#ff9a39');
       c.fillStyle=bg;c.fillRect(0,100,920,700);
       const w=760+rate*.31;
-      c.drawImage(hero,-60-rate*.16,94-rate*.12,w,w*hero.naturalHeight/hero.naturalWidth);
+      if(!V.Cartum?.filme?.retrato(c,id,527,340-rate*.11,1000+rate))c.drawImage(hero,-60-rate*.16,94-rate*.12,w,w*hero.naturalHeight/hero.naturalWidth);
     }else head(c,atlas,id,[1,1,510,510],-6-rate*.18,9-rate*.21,922+rate*.7,922+rate*.7,true);
     const shade=c.createLinearGradient(0,548,0,803);
     shade.addColorStop(0,'transparent');shade.addColorStop(1,'#060916fb');
@@ -115,7 +115,7 @@
     if(side)c.scale(-1,1);
     polygon(c,[-810,-91,-95,-91,-211,105,-810,105],col);
     polygon(c,[-810,-91,-108,-91,-223,105,-810,105]);c.clip();
-    head(c,atlas,id,[15,eyes[id]-70,462,167],-800-t*38,-123,740,265,true);
+    if(!V.Cartum?.filme?.retrato(c,id,-368-34*t,0,1430))head(c,atlas,id,[15,eyes[id]-70,462,167],-800-t*38,-123,740,265,true);
     c.restore();
     c.save();c.translate(-800,-216);wind(c,col,age);c.restore();
     const technique=move==='team'?'Convergência':r.superName;
@@ -145,7 +145,7 @@
         ['ruin','fallFinish'].includes(e.move)&&['hit','counter','punish'].includes(e.type));
       if(fin){
         this.impact={ascensao:true,air:fin.move==='fallFinish',age:0,left:3,id:fin.id,dir:fin.dir||f.active(fin.side).dir,
-          side:fin.side,targetId:fin.targetId??f.active(1-fin.side).id,hits:fin.ascensaoHits};
+          side:fin.side,targetId:V.idLutador(f.active(1-fin.side)),hits:fin.ascensaoHits};
         this.shot=null;
       }
       // A Convergência termina no contato da arena. Só a finalização da Ascensão abre uma cena.
@@ -159,7 +159,7 @@
         }
         return;
       }
-      for(const e of f.events)if(!this.impact&&e.type==='super')this.shot={...e,age:1};
+      for(const e of f.events)if(!this.impact&&e.type==='super'&&!e.endeavor)this.shot={...e,age:1};
     }
     view(g){
       const f=g.fight,last=this.finalBlow;
@@ -178,8 +178,8 @@
       }
       if(!g.intro&&!g.outro&&g.cast.announced!==V.lines.start[0]&&g.cast.life>0&&P.subtitles&&!this.shot){
         c.save();c.globalAlpha=cap(g.cast.life/8);
-        polygon(c,[631,116,982,116,970,153,619,153],'#060b1be6');
-        type(c,g.cast.announced.toUpperCase(),800,136,21,'#ffe3a0',314,'center',false);
+        polygon(c,[631,166,982,166,970,203,619,203],'#060b1be6');
+        type(c,g.cast.announced.toUpperCase(),800,186,21,'#ffe3a0',314,'center',false);
         c.restore();
       }
     }

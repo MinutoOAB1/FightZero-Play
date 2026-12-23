@@ -12,23 +12,78 @@ top.scale(1.2,1.2);
 // tem o próprio canvas. Nada aqui altera a duração ou o passo dos golpes.
 const layers=[[1920,1920],[1600,1920],[1280,1600],[1120,1440],[960,1280]];
 const speed={
- tier:0,total:0,late:0,stable:0,cool:0,up:240,trial:0,
+ tier:0,total:0,late:0,stable:0,cool:0,up:600,trial:0,
+ // Uma leitura muito longa pode vir da troca de aba ou decodificação.
+ // Só reduzir resolução se houver vários atrasos na mesma janela.
+ debt:new Float32Array(24),index:0,deficit:0,
+ reset(){
+  this.debt.fill(0);this.deficit=this.index=this.total=this.late=this.stable=0;
+  this.cold=false;this.pendencia=0;this.folga=0;this.rajada=0;
+ },
+ submitted(start,misses){
+  const cpu=performance.now()-start;
+  const pico=cpu>22&&(fx.skin?.misses>misses||fx.hasSkill);
+  this.rajada=pico?this.rajada+1:0;
+  this.cold=pico&&this.rajada<=24;
+  const gl=fx.gl;
+  // Sondar só nos quadros próximos de uma possível mudança. A consulta
+  // no próximo rAF usa timeout zero e não bloqueia o desenho atual.
+  if(!this.fence&&fx.active&&gl?.fenceSync&&!this.cool&&
+    ((this.late>=3&&this.tier<layers.length-1)||(this.tier&&this.stable>=this.up-1&&!this.trial)))
+    this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+ },
+ liberar(){
+  if(!this.fence)return true;
+  const gl=fx.gl,marca=this.fence;this.fence=null;
+  if(!gl||gl.isContextLost())return false;
+  const estado=gl.clientWaitSync(marca,0,0);
+  const pronto=estado===gl.ALREADY_SIGNALED||estado===gl.CONDITION_SATISFIED;
+  gl.deleteSync(marca);
+  return pronto;
+ },
  step(dt,world){
+  const pronta=this.liberar();
   if(!V.prefs.adaptive){
    if(this.tier)this.apply(0,world);
    return;
   }
-  if(dt<=0||dt>250){this.total=this.late=this.stable=0;return}
+  if(dt<=0||dt>250){this.reset();return}
   if(this.cool>0){this.cool--;return}
-  this.total++;
-  if(dt>24.8){this.late++;this.stable=0}
-  else if(dt<19.2)this.stable++;
-  if(this.late>=3&&this.tier<layers.length-1){
-   if(this.trial>0)this.up=Math.min(this.up*2,1440);
-   this.apply(this.tier+1,world);
-  }else if(this.stable>=this.up&&this.tier){
-   this.apply(this.tier-1,world);this.trial=90;
-  }else if(this.total>=24){this.total=this.late=0}
+  const prev=this.debt[this.index];
+  // Descompressão pontual não mede o custo permanente da resolução.
+  // Uma sequência de atrasos sem novos recortes continua contando.
+  const excess=dt<18.4||this.cold?0:Math.min(16.67,dt-1000/60);
+  this.debt[this.index]=excess;
+  this.index=(this.index+1)%this.debt.length;
+  this.deficit+=excess-prev;
+  this.late+=Number(excess>0)-Number(prev>0);
+  this.total=Math.min(this.total+1,this.debt.length);
+  // Um atraso isolado não invalida vários segundos de fluidez. Debitar
+  // meio segundo e exigir uma janela limpa antes de recuperar resolução.
+  this.stable=dt<19.2?this.stable+1:Math.max(0,this.stable-30);
+  const f=fx.fight;
+  // Não mudar as superfícies no mesmo instante em que o efeito aparece,
+  // nem recuperar um nível com base em um intervalo curto entre golpes.
+  const ocupado=fx.hasSkill||!!(f&&(f.stop||f.superFreeze||f.grip||f.projectiles?.length||
+    f.active(0).move||f.active(1).move));
+  this.folga=ocupado||!pronta||this.cold?0:this.folga+1;
+  if(this.late>=6&&this.deficit>86&&this.tier<layers.length-1){
+   this.pendencia++;
+   // Uma sobrecarga prolongada ainda precisa de alívio, inclusive quando
+   // a GPU nunca termina o quadro anterior. Reduzir só um nível por vez.
+   const critica=this.pendencia>=36&&this.late>=12;
+   // A realocação do Canvas e do framebuffer WebGL pode custar vários
+   // passos. Atrasos consecutivos continuam registrados durante o golpe,
+   // mas a troca só acontece numa folga, mesmo em sobrecarga prolongada.
+   if(!ocupado&&(critica||(this.folga>=3&&dt<20&&this.pendencia>=8))){
+    if(this.trial>0)this.up=Math.min(this.up*2,1800);
+    this.apply(this.tier+1,world);return;
+   }
+  }else this.pendencia=0;
+  if(this.folga>=24&&this.stable>=this.up&&this.tier&&this.late===0&&this.trial===0){
+   this.up=Math.max(600,Math.floor(this.up*.8));
+   this.apply(this.tier-1,world);this.trial=900;return;
+  }
   if(this.trial>0)this.trial--;
  },
  apply(i,world){
@@ -36,10 +91,12 @@ const speed={
   if(fx.ready&&!fx.failed&&view.width!==screen){
    try{fx.renderer.resize(1920,1080,screen/1920)}catch(e){fx.fail(e)}
   }
-  battle.width=front.width=w;battle.height=front.height=w*9/16;
+  if(battle.width!==w||front.width!==w){
+   battle.width=front.width=w;battle.height=front.height=w*9/16;
+  }
   world.setTransform(w/1600,0,0,w/1600,0,0);
   top.setTransform(w/1600,0,0,w/1600,0,0);
-  this.tier=i;this.cool=8;this.stable=this.late=this.total=this.trial=0;
+  this.tier=i;this.cool=90;this.trial=0;this.reset();
  },
  matrix(c){
   const m=c.getTransform(),r=1920/c.canvas.width;
@@ -47,7 +104,7 @@ const speed={
   return m;
  }
 };
-const show=(el,v)=>{if(el.hidden===v)el.hidden=!v};
+const show=(el,v)=>{if(fx.preparando)v=false;if(el.hidden===v)el.hidden=!v};
 const skin=V.EclipseCorpo;
 const fx=V.Eclipse={
  speed,
@@ -71,13 +128,6 @@ const fx=V.Eclipse={
   if(!V.prefs.eclipse||this.failed)return;
   try{
    await (this.init||=this.setup());
-   if(ids.includes(0)&&!this.sun&&!this.failed){
-    await V.Sol.prepare();
-    if(this.sun||this.failed){if(this.sun)V.Estopim?.warm(this,ids);return}
-    const sun=new V.EclipseSol();
-    sun.start(this.renderer);this.sun=sun;this.stage.addChild(sun.world);
-    this.verify();
-   }
    V.Estopim?.warm(this,ids);
   }catch(e){this.fail(e)}
  },
@@ -154,5 +204,26 @@ const fx=V.Eclipse={
   if(draw)this.render();
  }
 };
-view.addEventListener('webglcontextlost',e=>{e.preventDefault();fx.fail(Error('Contexto perdido'))});
+view.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();
+ speed.fence=null;speed.reset();
+ if(V.game)V.game.redraw=true;
+ fx.recoverable=fx.ready&&!fx.failed;
+ fx.fail(Error('Contexto perdido'));
+});
+view.addEventListener('webglcontextrestored',()=>{
+ if(!fx.recoverable)return;
+ // O Pixi restaura seus programas e texturas no mesmo evento. Só retomar
+ // no próximo quadro, sem recriar a luta nem disparar outro loop.
+ fx.recoverable=false;
+ requestAnimationFrame(()=>{
+  if(fx.gl.isContextLost())return;
+  try{
+   fx.verify();
+   fx.failed=false;fx.ready=true;
+   if(V.game)V.game.redraw=true;
+   if(V.prefs.eclipse&&V.game?.fight)fx.load(V.game.picks.flat());
+  }catch{ /* Canvas permanece ativo se o dispositivo ainda não estiver pronto. */ }
+ });
+});
 })();

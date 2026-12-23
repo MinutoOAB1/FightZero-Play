@@ -29,6 +29,11 @@
   };
   V.stageKeys=['cais','jardim','roma','neve'];
   V.stages=['Cais do Sol Partido','Jardim de Néon','Roma • Fórum da Aurora','Santuário da Neve'];
+  // Mantém o progresso de perfis gravados com a antiga quinta arena.
+  V.arenaValida=id=>Number.isInteger(id)&&id>=0&&id<V.stages.length?id:0;
+  for(const perfil of [P,P?.arcade,P?.survival]){
+    if(perfil&&typeof perfil==='object')perfil.stage=V.arenaValida(perfil.stage);
+  }
   V.levels=['Fácil','Normal','Difícil'];
   V.dummies={stand:'Parado',local:'Jogador 2',guard:'Defesa',attack:'Ataque',cpu:'CPU',pressure:'Pressão',launch:'Lançador',crush:'Força',replay:'Repetição'};
   V.exercises=[
@@ -37,7 +42,7 @@
     {title:'Ascensão',moves:['medium','launcher']},
     {title:'Ruptura',moves:['light','medium','super']}
   ];
-  const face=(id,extra='')=>`<div class="face ${extra}" style="background-position:${id%3*50}% ${Math.floor(id/3)*100}%"></div>`;
+  const face=(id,extra='')=>id===6?`<div class="face face6 ${extra}" style="background-image:url('${V.asset('rosto6')}');background-size:cover;background-position:50% 35%"></div>`:`<div class="face ${extra}" style="background-position:${id%3*50}% ${Math.floor(id/3)*100}%"></div>`;
   const kbd=t=>`<kbd>${t}</kbd>`;
   const toggle=b=>b?'Sim':'Não';
   const cycle=(a,v,d)=>a[(a.indexOf(v)+d+a.length)%a.length];
@@ -64,14 +69,13 @@
       g.sub('duel');
     }});
     g.items=items;
-    return `<div class="cover"></div><div class="sparks">${Array.from({length:18},(_,i)=>`<em style="left:${(i*31)%100}%;animation-delay:-${i*.59}s;animation-duration:${4+i*.23}s"></em>`).join('')}</div>
-      <div class="logo"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNzI4IDE4MCIgd2lkdGg9IjcyOCIgaGVpZ2h0PSIxODAiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iRmlnaHRaZXJvIj4KPHRpdGxlPkZpZ2h0WmVybzwvdGl0bGU+CjxkZWZzPgogPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4Mj0iMCIgeTI9IjEiPgogICA8c3RvcCBzdG9wLWNvbG9yPSIjZmZmIi8+PHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiNmZmZiZWIiLz48c3RvcCBvZmZzZXQ9Ii41NCIgc3RvcC1jb2xvcj0iI2ZmZjRkZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2U1ZDFiYSIvPgogPC9saW5lYXJHcmFkaWVudD4KIDxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDI9Ii4xNSIgeTI9IjEiPgogICA8c3RvcCBzdG9wLWNvbG9yPSIjZmZjYTU2Ii8+PHN0b3Agb2Zmc2V0PSIuMjciIHN0b3AtY29sb3I9IiNmZjk3MmQiLz48c3RvcCBvZmZzZXQ9Ii42MiIgc3RvcC1jb2xvcj0iI2ZmNTkyNiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2VjMjAyNCIvPgogPC9saW5lYXJHcmFkaWVudD4KIDxsaW5lYXJHcmFkaWVudCBpZD0iZmxhcmUiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agc3RvcC1jb2xvcj0iI2VkMTczMCIvPjxzdG9wIG9mZnNldD0iLjciIHN0b3AtY29sb3I9IiNmZjcwMjQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmY2YmMiLz48L2xpbmVhckdyYWRpZW50PgogPHBhdGggaWQ9ImZpZ2h0IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0tMjQgMEg3N0w3MiAyNkgzMlY0OUg2N0w2MSA3NEgzMlYxMjZMMCAxMzJWMTJaCiBNODAgMEgxMTFWMTI2SDgwWgogTTEzNSAwSDIwMkwxOTcgMjZIMTUyTDE0OCAzMFY5NkwxNTIgMTAwSDE3MVY3NUgxNThWNTJIMjAyVjExMkwxODcgMTI2SDEzMkwxMTcgMTExVjE4WgogTTIwOSAwSDI0MFY0OUgyNjJWMEgyOTNWMTI2SDI2MlY3NUgyNDBWMTI2SDIwOVoKIE0yOTggMEgzODRMMzc5IDI2SDM1NVYxMjZIMzIzVjI2SDI5OFoiLz4KIDxwYXRoIGlkPSJ6ZXJvIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zOTEgMEg0NzRWMjNMNDI3IDEwMEg0NzJMNDY2IDEyNkgzODZWMTA0TDQzNCAyNkgzODZaCiBNNDgwIDBINTU1TDU1MCAyNkg1MTFWNDlINTQ2TDU0MSA3NEg1MTFWMTAwSDU1NUw1NDkgMTI2SDQ4MFoKIE01NjAgMEg2MzBMNjQ3IDE2VjY0TDYzMiA3OUw2NTQgMTI2SDYxOEw2MDEgODNINTkyVjEyNkg1NjBaIE01OTIgMjZWNThINjEyTDYxNiA1NFYzMEw2MTIgMjZaCiBNNjczIC0zSDczMEw3NDggMTVWMTA2TDcyNiAxMjhINjcxTDY1MiAxMDlWMTlaIE02ODggMjRMNjg0IDI5Vjk2TDY4OSAxMDFINzExTDcxNiA5NlYyOUw3MTEgMjRaIi8+CiA8ZyBpZD0iYWxsIj48dXNlIHhsaW5rOmhyZWY9IiNmaWdodCIvPjx1c2UgeGxpbms6aHJlZj0iI3plcm8iLz48L2c+CjwvZGVmcz4KPGcgdHJhbnNmb3JtPSJtYXRyaXgoLjg1OCAwIC0uMjM1IDEgNTMgMjIpIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KIDx1c2UgeGxpbms6aHJlZj0iI2FsbCIgeT0iNiIgZmlsbD0iIzBhMTAyMCIgc3Ryb2tlPSIjMGExMDIwIiBzdHJva2Utd2lkdGg9IjExIi8+CiA8dXNlIHhsaW5rOmhyZWY9IiNhbGwiIHN0cm9rZT0iIzBhMTAyMCIgc3Ryb2tlLXdpZHRoPSI5IiBmaWxsPSIjMGExMDIwIi8+CiA8dXNlIHhsaW5rOmhyZWY9IiNmaWdodCIgeT0iNSIgZmlsbD0iIzc5NjU3NCIvPgogPHVzZSB4bGluazpocmVmPSIjemVybyIgeT0iNSIgZmlsbD0iIzgzMTcyYiIvPgogPHVzZSB4bGluazpocmVmPSIjZmlnaHQiIHk9Ii0yIiBmaWxsPSJ1cmwoI2EpIiBzdHJva2U9IiNmZmY1ZGIiIHN0cm9rZS13aWR0aD0iMSIvPgogPHVzZSB4bGluazpocmVmPSIjemVybyIgeT0iLTIiIGZpbGw9InVybCgjYikiIHN0cm9rZT0iI2ZmOWU0NiIgc3Ryb2tlLXdpZHRoPSIxIi8+CiA8cGF0aCBmaWxsPSIjZmZmOWQ5IiBkPSJNMzk1IC0ySDQ3NFYxSDM5MFpNNDgxIC0ySDU1NVYxSDQ4MFpNNTYxIC0ySDYzMEw2NDMgMTIgNjI3IDFINTYwWk02NzIgLTVINzMwTDc0NCAxMCA3MjYgLTJINjcwWiIvPgo8L2c+CjxwYXRoIGZpbGw9IiMwYTEwMjAiIGQ9Ik01ODIgMTcxIDcyMSAzIDU5OCAxNzNaIi8+CjxwYXRoIGZpbGw9IiNmZmYzY2QiIGQ9Ik01NzkgMTczIDcyMiAyIDU5OCAxNjhaIi8+CjxwYXRoIGZpbGw9InVybCgjZmxhcmUpIiBkPSJNNTUxIDE3MCA3MjAgNSA1NjggMTY5WiIvPgo8cGF0aCBmaWxsPSJ1cmwoI2ZsYXJlKSIgZD0iTTQgNjggODIgNjggMjIgNzZaTTIgODggMTE3IDgyIDEyIDk4Wk00IDExMSA1MyAxMDIgMTAgMTEzWiIvPgo8L3N2Zz4K" alt="FightZero" width="728" height="180" draggable="false"><div>Eclipse 4</div></div>
-      <div class="homeList">${items.slice(0,6).map((r,i)=>`<button data-i="${i}">${icon(r.icon)}<span>${r.label}</span><i></i></button>`).join('')}</div>
-      <div class="utilities">${items.slice(6,9).map((r,i)=>`<button data-i="${i+6}">${icon(r.icon)} ${r.label}</button>`).join('')}</div>
-      <button class="duelLink" data-i="9"><i class="nova0"></i><i class="nova3"></i>
-      <span><small>Duelo em destaque</small><strong>Kairo × Lume</strong></span>${icon('next')}</button>
-      <aside><button data-do="mute" title="Som">${icon(P.mute?'mute':'audio')}</button><button data-do="full" title="Tela cheia">${icon('full')}</button></aside>
-      ${footer(g,`${g.input.padCount?icon('controls')+' Controle conectado':kbd('F11')+' Tela cheia'}`)}`;
+    const keys=g.device==='pad';
+    return `<div class="cover" role="img" aria-label="Rivals · Kairo" style="background-image:url('${V.asset('capa_tinta')}')"><img class="rivals-title" src="assets/titulo.svg" alt=""></div>
+      <div class="homeList">${items.slice(0,6).map((r,i)=>`<button data-i="${i}" style="--p-index:${i}"><i></i><span>${r.label}</span></button>`).join('')}</div>
+      <div class="utilities">${items.slice(6,9).map((r,i)=>`<button data-i="${i+6}">${r.label}</button>`).join('')}
+      </div><button class="title-confirm" data-do="escolher">${kbd(keys?'A':'Enter')} Confirmar</button>
+      <button class="duelLink" data-i="9"><small>Duelo em destaque</small><strong>Kairo × Lume</strong>${icon('next')}</button>
+      <aside><button data-do="mute" title="Som" aria-label="Som">${icon(P.mute?'mute':'audio')}</button><button data-do="full" title="Tela cheia" aria-label="Tela cheia">${icon('full')}</button></aside>`;
   }
 
   function duel(g){
@@ -97,7 +101,7 @@
     return `<div class="duelBanner">${half(a,'lead')}${half(b,'rival')}<b>VS</b></div>
       <button class="duelBack" data-do="back">${icon('back')} Voltar</button>
       <div class="duelRules">${menuButtons(g.items.slice(1),'',1)}
-      <div class="duelStart"><small>FightZero &nbsp; / &nbsp; 1 × 1</small><h2>Duelo em destaque</h2>
+      <div class="duelStart"><small>Rivals &nbsp; / &nbsp; 1 × 1</small><h2>Duelo em destaque</h2>
       ${menuButtons([g.items[0]])}</div></div>${footer(g,'← → Ajustar duelo')}`;
   }
   function setup(g){
@@ -111,23 +115,40 @@
     set('Cenário','stage',V.stages.map((_,i)=>i),v=>'0'+(v+1));
     if(m==='cpu'||m==='training')rows.push({label:'Rivais',value:g.manual?'Escolher':'Sorteio',change:()=>{g.manual=!g.manual;g.render()}});
     g.items=rows;
-    const info=m==='survival'?`Recorde de vitórias  •  ${P.record}`:m==='arcade'?`Circuitos vencidos  •  ${P.clears}`:m==='challenge'?`Sequências concluídas  •  ${Object.values(P.challenges).reduce((s,a)=>s+a.length,0)} / 24`:'';
-    return `${heading(modes[m][0],'Preparar partida')}
+    const info=m==='survival'?`Recorde de vitórias  •  ${P.record}`:m==='arcade'?`Circuitos vencidos  •  ${P.clears}`:m==='challenge'?`Sequências concluídas  •  ${Object.values(P.challenges).reduce((s,a)=>s+a.length,0)} / ${V.roster.length*V.exercises.length}`:'';
+    return `<div class="rules-art" style="background-image:url('${V.asset(V.stageKeys[P.stage])}')"></div>${heading(modes[m][0],'Preparar partida')}
       <section class="setup"><p>${modes[m][1]}</p>${menuButtons(rows)}
       <p>${info}</p></section>
-      <div class="scene" data-do="scene"><img src="${V.asset(V.stageKeys[P.stage])}">
-        <div><small>Cenário 0${P.stage+1} / 0${V.stages.length}</small><h2>${V.stages[P.stage]}</h2></div><b>‹ &nbsp; ›</b></div>
+      <button class="scene" data-do="scene"><small>0${P.stage+1} / 0${V.stages.length}  &nbsp; ›</small><h2>${V.stages[P.stage]}</h2></button>
       ${footer(g,g.series?'A dificuldade aumenta a cada etapa':'← → Ajustar regras')}`;
   }
   function pick(g){
-    g.items=V.roster.map(o=>({go:()=>g.choose(o.id)}));
+    g.items=(V.elencoSelecao?.(g)??V.roster).map(o=>({go:()=>g.choose(o.id)}));
     return V.painelSelecao(g,face,icon);
   }
   function ready(g){
-    const card=(s)=>`<div class="rosterLine"><small>${g.sideLabel(s)}</small>${g.picks[s].map((i,j)=>`<div class="fighterRow ${j?'':'lead'}" style="--color:${V.roster[i].color}">${face(i)}<b>${V.roster[i].name}</b><span>${j?'A'+j:'Líder'}</span></div>`).join('')}</div>`;
-    g.items=[{label:'Iniciar luta',primary:true,icon:'play',go:()=>g.confirmStart()},{label:'Comandos e combos',icon:'list',go:()=>g.moves()}];
-    return `${heading(V.stages[g.stage],modes[g.mode][0]+(g.series?' • Luta '+g.round:''))}<div class="match">${card(0)}<h1>VS</h1>${card(1)}</div>
-    ${menuButtons(g.items,'readyActions')}${footer(g,g.mode==='versus'?'Dois jogadores locais':'')}`;
+    const pad=g.device==='pad',locked=g.loaded;
+    const teams=g.picks.map((t,s)=>`<div><b>${g.sideLabel(s)}</b>${t.map(i=>`<span title="${V.roster[i].name}">${face(i)}${V.roster[i].name}</span>`).join('')}</div>`);
+    g.items=[{go:()=>g.confirmStart()},{go:()=>g.moves()}];
+    const step=d=>g.chooseStage((g.stage+d+V.stages.length)%V.stages.length);
+    if(!locked)for(const item of g.items)item.change=step;
+    const arrow=d=>`<button data-do="arena" data-step="${d}" aria-label="Arena ${d>0?'seguinte':'anterior'}">${icon(d>0?'next':'back')}</button>`;
+    const cards=V.stageKeys.map((k,i)=>`<button data-do="arena" data-arena="${i}" aria-pressed="${g.stage===i}" aria-label="${V.stages[i]}">
+      <img src="${V.asset(k)}" alt="" draggable="false"></button>`).join('');
+    return `<section class="postcard${locked?' locked':''}">
+      <div class="panoramas">${V.stageKeys.map((k,i)=>`<img src="${V.asset(k)}" alt="" class="${g.stage===i?'current':''}">`).join('')}</div>
+      <div class="atlas-wind ch-${V.stageKeys[g.stage]}">${V.Chegada.clima(g.stage)}</div>
+      <div class="signature">Riv<span>als</span></div>
+      <div class="destination">${locked?modes[g.mode][0]+' · Luta '+g.round:'Escolha a arena'}</div>
+      <div class="atlas-caption" aria-live="polite"><small><svg viewBox="0 0 48 48"><path d="${V.Chegada.simbolo(g.stage)}"/></svg> <span>0${g.stage+1}</span> / 0${V.stages.length}</small><h1>${V.stages[g.stage]}</h1></div>
+      ${locked?'':`<div class="atlas-strip">${arrow(-1)}${cards}${arrow(1)}</div>`}
+      <div class="readyActions">
+        <button data-do="back">${kbd(pad?'B':'Esc')} Voltar</button>
+        <button data-i="1">${kbd(pad?'LB':'Tab')} Comandos</button>
+        <div class="match-tape">${teams[0]}<em>VS</em>${teams[1]}</div>
+        <button data-i="0">${kbd(pad?'A':'Enter')} Iniciar luta</button>
+      </div>
+    </section>`;
   }
   function overwrite(g){
     g.items=[{label:'Manter série anterior',icon:'back',go:()=>g.back()},{label:'Substituir e jogar',icon:'play',go:()=>g.iniciarPronto()}];
@@ -184,7 +205,7 @@
     return `${heading('Opções','Sistema')}${tabs(['Áudio','Vídeo e leitura','Jogabilidade'],g.tab)}
       ${menuButtons(rows,'optionRows')}
       <section class="explain"><h2>${['Mixagem','Visibilidade','Super simples'][g.tab]}</h2>
-      <p>${['A música responde à luta. As falas e os anúncios usam vozes sintetizadas em português com tratamento próprio. Visite o Estúdio no menu para ouvir cada camada.','As animações de apresentação dão movimento ao menu, aos retratos, ao confronto e à vitória. “Sistema” segue a preferência de movimento do dispositivo. As cenas de impacto controlam a câmera e os retratos durante a luta.','Se ativado, o comando de Convergência usa um supergolpe com 1 ou 2 níveis de energia. Com 3 ou mais, continua ativando a técnica de equipe. O comando tradicional permanece disponível.'][g.tab]}</p>
+      <p>${['A música responde à luta. As falas e os anúncios usam vozes sintetizadas em português com tratamento próprio. Visite o Estúdio no menu para ouvir cada camada.','As animações de apresentação dão movimento ao menu, aos retratos, ao confronto e à vitória. “Sistema” segue a preferência de movimento do dispositivo. As cenas de impacto controlam a câmera e os retratos durante a luta.','Ative para usar o Super com o botão de Convergência. Para a Convergência, segure ↓ e aperte o mesmo botão. Os dois golpes custam 3 barras. Os comandos clássicos continuam disponíveis.'][g.tab]}</p>
       <p>${V.persistent?'As alterações são salvas neste navegador.':'Armazenamento bloqueado. As mudanças valem só nesta sessão.'}</p>
       </section>${footer(g,'Tab • Mudar aba')}`;
   }
@@ -227,7 +248,7 @@
       '<div class="ascensaoSteps">'+routes+'</div>'+
       '<p>'+pair('medium')+' Após 2 acertos, finalize no chão ou no ar. Com <b>Cenas de impacto</b>, há uma cena curta a partir do 5º acerto.</p>'+
       '<p>'+pair('light')+' '+V.ruptura[id].step+' · 1 nível, uma vez por combo. Após o médio, avance e retome com o leve.</p>'+
-      '<small>Combo de '+V.roster[id].name+' <em>Super · 1 nível</em></small>'+
+      '<small>Combo de '+V.roster[id].name+' <em>Super · 3 níveis</em></small>'+
       '<div class="forjaSteps">'+path+'</div>'+
       '<p>Pule após a '+launch+'. Cada combo permite um rebote no chão (forte no ar) e um na parede ('+wall+').</p>'+
       '<small>Movimento e equipe</small>'+
@@ -242,7 +263,7 @@
     return '<b style="font-size:15px;line-height:1.03">'+v.replace(' + ',' +<br>')+'</b>';
   }
   function moves(g){
-    const s=g.tab,id=g.fight?.active(s).id??g.picks[s][0],r=V.roster[id];
+    const s=g.tab,id=g.fight?V.idLutador(g.fight.active(s)):g.picks[s][0],r=V.roster[id];
     const device=g.fight?(g.devices?.[s]??g.device):g.device;
     const k=a=>V.label(P[device==='pad'?'pad':'keys'][s][a][0]),spec=k('special'),h=k('heavy'),l=k('light'),m=k('medium');
     const dir=g.fight?.active(s).dir??(s?-1:1),front=dir>0?'right':'left';
@@ -251,13 +272,14 @@
       ['light',l],['medium',m],['heavy',h],['light',k('kickLight'),'K'],['medium',k('kickMedium'),'K'],['heavy',k('kickHeavy'),'K'],['chisel',down+l],['knee',ahead+m],['axe',down+m],
       ['low',down+m],['launcher',down+h],['anti',ahead+h],['throw',l+' + '+m],['grab',k('grab')],
       ['special',spec],['rush',ahead+spec],['skill',down+spec],
-      ...(id===0||id===2?[[id===2?'titan':'sol',k('sol')]]:[]),['super',h+' + '+spec],['team',k('team')]
+      ...(id===0?[['estopim',down+k('sol')]]:id===2?[['titan',k('sol')]]:[]),['super',h+' + '+spec],['team',(P.simple?.[s]?down:'')+k('team')]
     ];
-    const compact=' style="height:28px"';
+    const compact=id===6?' style="height:28px;line-height:1"':' style="height:28px"';
     const rows=guide.map(([a,key,family])=>{
       const o=['light','medium','heavy'].includes(a)?V.golpeSeis(id,V.moves[id][a],family||'P'):V.moves[id][a],extra=['chisel','knee','axe'].includes(a);
-      const label=o.name+(a==='axe'?' (ar)':a==='low'?' (chão)':a==='sol'||a==='titan'?' (1 toque)':'');
-      return `<div${compact}${extra?' class="ascensaoMove"':''}>${teclaGuia(key)}<span>${label}</span><span>${o.damage}</span><span>${o.startup} / ${o.active} / ${o.recovery}</span><span>${o.cost||'–'}</span></div>`;
+      const label=o.name+(a==='axe'?' (ar)':a==='low'?' (chão)':a==='titan'?' (1 toque)':'');
+      const fonte=id===6&&a==='team'?' style="font-size:19px"':'';
+      return `<div${compact}${extra?' class="ascensaoMove"':''}>${teclaGuia(key)}<span${fonte}>${label}</span><span>${o.damage}</span><span>${o.startup} / ${o.active} / ${o.recovery}</span><span>${o.cost||'–'}</span></div>`;
     }).join('');
     const gesture=
       '<div>'+teclaGuia(k('taunt'))+'<span>Provocar (parado)</span><span>0</span><span>'+V.tauntFrames+'</span><span>–</span></div>';
@@ -270,7 +292,16 @@
     return `${heading('Dados',r.name+' • '+r.role)}${tabs(['Equipe 1','Equipe 2'],s)}
       ${defense}
       <div class="moveTable withGesture ascensaoTable" style="--fighter:${r.color}"><div><span>Entrada</span><span>Técnica</span><span>Dano</span><span>Quadros</span><span>Custo</span></div>${rows}${gesture}</div>
-      ${forjaTips(g,s,k,id,front)}
+      ${id===6?`<section class="tips forjaTips">
+        <small>Controle de espaço</small>
+        <p><b>Hell Spider</b> abre os fios à média distância. Se errar, a recuperação deixa uma abertura de 24 quadros.</p>
+        <p><b>Jet Burn</b> encurta a distância. Use <b>Hell Curtain</b> de perto para interceptar um salto.</p>
+        <small>Prominence Burn · 3 níveis</small>
+        <p><kbd>${l}</kbd> › <kbd>${m}</kbd> › <kbd>${h} + ${spec}</kbd></p>
+        <p>Confirme o direto antes de disparar. O feixe acerta até quatro vezes.</p>
+        <small>Plus Ultra · 3 níveis</small>
+        <p><kbd>${P.simple?.[s]?down:''}${k('team')}</kbd> Lance o rival e finalize no alto. Uma reserva pronta ajuda no lançamento.</p>
+      </section>`:forjaTips(g,s,k,id,front)}
       ${footer(g,'Frente '+kbd(k(front))+'  •  Quadros de início / ação / recuperação')}`;
   }
   function pause(g){
@@ -295,7 +326,7 @@
     return `<div class="overlay"><small>${modes[g.mode][0]}</small><h1>Pausa</h1>${menuButtons(rows,'paused')}</div>${footer(g)}`;
   }
   function result(g){
-    const f=g.fight,w=f.winner,victor=w===-1?null:V.roster[f.active(w).id];
+    const f=g.fight,w=f.winner,victor=w===-1?null:V.roster[V.idLutador(f.active(w))];
     const won=w===0,end=g.mode==='arcade'&&won&&g.round===3;
     const title=w===-1?'Empate':end?'Arcade concluído':g.mode==='versus'?'Vitória • J'+(w+1):won?'Vitória':'Derrota';
     let summary=f.reason;
@@ -317,5 +348,7 @@
     return `<div class="overlay"><small>${V.exercises[ex].title} • ${ex+1} / ${V.exercises.length}</small><h1>Concluído!</h1>${menuButtons(g.items)}</div>${footer(g)}`;
   }
   V.UI={home,duel,setup,pick,ready,controls,options,moves,pause,result,complete,overwrite,
+    seletor:(g,screen)=>V.selecao(g,screen,face,icon),
+    loading:g=>V.Chegada.tela(g,face),
     studio:g=>g.studio.markup(heading,menuButtons,footer)};
 })();

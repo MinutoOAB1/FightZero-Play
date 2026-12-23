@@ -33,11 +33,14 @@
    return loading.get(im);
  }
  function preload(id){
+   // O convidado não possui cena nem pranchas de Convergência.
+   if(id===6)return Promise.resolve();
    const key='rito'+id,p=V.Posturas;
    return Promise.all([sheets[themes[id]],p.portraits[id],p.sheets[key+'preparo'],
      p.sheets[key+'ataque'],p.sheets[key+'climax']].filter(Boolean).map(decode));
  }
  function prepare(id){
+   if(id===6)return Promise.resolve();
    const img=realms[id]??=texture('cvbg_'+themes[id]);
    return Promise.all([decode(img),preload(id)]);
  }
@@ -118,7 +121,7 @@
  function actor(c,id,index,x,y,s,alpha=1,flip=false,mirrorSkin=false,angle=0){
    if(alpha<.005)return;
    c.save();c.translate(x,y);c.rotate(angle);c.scale(flip?-s:s,s);c.globalAlpha*=cap(alpha);
-   V.Posturas.draw(c,id,index,{mirrorSkin});c.restore();
+   if(!V.Cartum?.filme?.eco(c,id,index,mirrorSkin))V.Posturas.draw(c,id,index,{mirrorSkin});c.restore();
  }
  // Coordenadas das marcas no chão independem da altitude de quem disparou.
  function aura(c,f,tick,fx,front,flash){
@@ -127,7 +130,7 @@
    const t=f.t-m.startup,z=f.t===0?-Math.min(14,V.game?.fight?.stop||0):f.t;
    const prep=norm(-14,m.startup,z),release=out(-3,6,t),tail=1-ease(m.active,m.active+11,t);
    if(tail<=0)return;
-   const contact=V.Posturas.tip(f),x=contact.x,y=-contact.y;
+   const contact=V.Posturas.tip(f),mao=V.Cartum?.emissao?.local(f),x=mao?.x??contact.x,y=mao?.y??-contact.y;
    const loc=v=>(v-f.x)*cv.dir,aim=loc(cv.aim),head=loc(cv.to),base=loc(cv.origin),g=f.y;
    const h=colors[id],light=lights[id],vfx=.38+.62*fx;
    c.save();c.translate(f.x,-g);c.scale(cv.dir,1);c.globalAlpha*=tail;
@@ -248,6 +251,9 @@
    }
    play('reino',0,[.74,.81,.71,.78,.69,.71][id],0,0,.14);
    play('gesto',peaks[id]-sweeps[id],film.evaded?.87:.80,-.34,.24,.038);
+   if(t===peaks[id]&&p.sfx){
+     s.play(s.lib.effect('plHit'+id,s.variation('plHit'+id)),s.film.sfx,at,.73,1,d*.045,.16,.064);
+   }
    play('apice',peaks[id],film.boost?1.31:film.evaded?1.25:1.19,.045,.145,.18);
    // A música permanece no controle de música, separada da ambientação.
    function note(i,v){
@@ -278,9 +284,9 @@
      blade(c,i%3?color:'#fff6dc',x,y,-.13,180+360*rnd(67+i),2+3*rnd(i+9),.22);
    }
    sprite(c,id,2+norm(2,57,t)*3,1290,476,1080,.63,t*.014);
-   if(im.naturalWidth){
+   if(V.Cartum?.filme?.ativo(id)||im.naturalWidth){
      c.save();c.translate(slide-155,8-21*out(0,41,t));c.scale(stretch,stretch);
-     c.drawImage(im,0,0,1664,936);c.restore();
+     if(!V.Cartum?.filme?.retrato(c,id,765,385,1510))c.drawImage(im,0,0,1664,936);c.restore();
    }
    const dx=170*(1-out(2,18,t))-64*t/60,offset=side?-1:1;
    c.translate(1390+dx,772);c.rotate(-.057);c.scale(offset,1);
@@ -301,7 +307,7 @@
  function opponent(c,film,X,Y,r,t){
    const id=film.targetId,stage=t<0?1:t<10?2:3,vy=t<25?10:-4;
    c.save();c.translate(X,Y-242);c.rotate(r);c.scale(-2.08,2.08);c.translate(0,116);
-   V.drawFighter(c,{id,state:t<-29?'guard':'hit',dir:-1,x:0,y:stage===3?82:0,vx:0,vy,t:stage===3?15:stage,remaining:32,phase:'active',hp:500,move:null,side:1-film.side},
+   if(!V.Cartum?.filme?.rival(c,film,t,true))V.drawFighter(c,{id,state:t<-29?'guard':'hit',dir:-1,x:0,y:stage===3?82:0,vx:0,vy,t:stage===3?15:stage,remaining:32,phase:'active',hp:500,move:null,side:1-film.side},
      (t+120)/60,{mirrorSkin:film.side===0&&id===film.id,style:0,separation:300});
    c.restore();
  }
@@ -352,7 +358,7 @@
    const dist=[569,276,393,475,527,356][id],arcY=[217,124,308,184,162,216][id];
    const hitX=vx+fly*dist,hitY=vy-arcY*4*fly*(1-fly)+fly*fly*(floorY-vy+113);
    const heading=.049+stagger+fly*(id===2?2.5:1.25);
-   const detail=V.Posturas.tip({id},index),mx=x+detail.x*S,my=y-detail.y*S;
+   const detail=V.Cartum?.filme?.ponta(id,index)??V.Posturas.tip({id},index),mx=x+detail.x*S,my=y-detail.y*S;
    c.save();
    if(side){c.translate(1920,0);c.scale(-1,1)}
    const scale=1+.16*(1-ease(54,81,t))+.092*shock;

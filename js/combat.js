@@ -3,6 +3,9 @@
   'use strict';
   const V = globalThis.V = globalThis.V || {};
   const rules = V.rules;
+  const lutador=V.idLutador;
+  const restritos=new Set(['sol','titan','estopim','step','end','ruin','fallFinish','freioR2']);
+  const vedado=(f,id)=>f.endeavor&&restritos.has(id);
   V.tauntFrames = 84;
   const free = new Set(['idle','walk','guard','guardLow','crouch','jump','fall']);
   const attacking = f => f.state === 'attack' || f.state === 'throw';
@@ -10,13 +13,58 @@
   const ranged = new Set(['shot','pulse','trap']);
   const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
   const duration = m => m.startup + m.active + m.recovery;
+  const cancelDeadline = m => m.startup + m.active + rules.cancelRecovery;
   const pos = side => rules.width/2 + (side ? 171 : -171);
   const noInput = () => ({held:{},pressed:{}});
   const emptyInputs=[];
+  // A abertura altera apenas a continuação do combo. O primeiro acerto
+  // mantém o dano da ficha, mesmo em uma sequência iniciada por assistência.
+  function aberturaDano(m){
+    if(m.id==='light'||m.id==='chisel')return .84;
+    if(m.id==='assist'||m.id==='alt'||ranged.has(m.type))return .80;
+    if(m.id==='rush')return .89;
+    if(m.id==='medium'||m.id==='low'||m.id==='launcher')return .96;
+    return 1;
+  }
+  function escalaDano(combo,m){
+    if(combo.hits===1){combo.inicio=aberturaDano(m);return 1}
+    // O piso de um Super vale para a técnica inteira, inclusive a coluna
+    // de Orun e os pulsos de Endeavor. Não renovar o piso a cada toque.
+    const interno=m.pillar?1:(m.hitIndex||1)-1;
+    const pos=Math.max(0,combo.hits-1-interno);
+    const piso=m.cost?rules.specialFloor:rules.minScaling;
+    return Math.max(piso,rules.scaling**pos*(combo.inicio??1))*rules.scaling**interno;
+  }
   const blankCombo = () => ({hits:0,damage:0,moves:[],timer:0});
   const approach = (a,b,n) => a+clamp(b-a,-n,n);
   const chaseMove = f => f.landed && (f.move?.id==='launcher' || f.move?.id==='skill' && f.move.anti && f.move.launch>=13);
   const forjaStrike = m => m.type==='strike' && !m.cost && m.id!=='assist' && m.id!=='alt';
+  // Arranque solar e Passo da brisa. O relógio entre acertos é o da
+  // luta em passos de 60 Hz. Variar a abertura devolve o valor integral.
+  // Um avanço no meio de uma rota preserva a escala normal do combo.
+  function abertura(g,f,d,m,combo,point){
+    if(!V.recursos?.equilibrio||combo.hits!==1)return;
+    const t=g.teams[f.side],prev=t.entradaR7;
+    t.entradaR7=null;
+    if((f.id!==0&&f.id!==3)||m.id!=='rush'||m.cost||m.reversao||m.air||g.active(f.side)!==f)return;
+    t.entradaR7={at:g.frame,id:f.id,alvo:d.id};
+    if(prev&&prev.id===f.id&&prev.alvo===d.id&&g.frame-prev.at<=180)
+      point.repeticaoR7=true;
+  }
+  const mirrorReady=(d,m)=>d.move?.type==='counter'&&d.phase==='active'&&!d.spent&&
+    !!d.hp&&!d.inv&&m.type!=='throw'&&m.id!=='team'&&m.id!=='estopim'&&m.id!=='titan';
+  // Espelho vivo neutraliza o ataque a qualquer distância. A resposta
+  // precisa alcançar o titular adversário, mesmo contra um disparo.
+  function mirrorReply(g,d){
+    const m=d.move,target=g.active(1-d.side);
+    d.spent=true;
+    // Ao ler o ataque com o Espelho, Sael já recolhe a guarda. Um
+    // Espelho vazio conserva toda a janela para o oponente punir.
+    if(V.recursos?.equilibrio&&d.id===4)d.remaining=Math.max(1,d.remaining-5);
+    g.emit('parry',d,m.id,'Reversão');
+    if(Math.abs(target.x-d.x)<=m.range&&target.y<=d.y+m.maxY&&target.y+heightOf(target)>=d.y+m.minY)
+      return {f:d,target,m,projectile:false};
+  }
   // O duplo toque da Ignição mantém o impulso durante os 12 passos do dash.
   // O deslocamento por passo já inclui a saída e a frenagem.
   const slip={ground:[2,6,12,16,18,18,14,10,7,4,2,1,0,0],air:[7,14,18,18,15,10,6,3,1,0]};
@@ -27,9 +75,22 @@
   const solarSteps=[8,13,18,24,29,34,38,43,46,49,26,19,12];
   const spiralSteps=[4,8,12,16,20,24,26,28,25,23,21,19,17,15,13,8,1];
   const feintSteps=[-4,-8,-12,-12,-8,-4,0,0,0,4,8,12,12,8,4];
+  const jet=[6,12,21,28,32,34,30,23,16,12,9,5];
   const inStage=x=>clamp(x,rules.margin,rules.width-rules.margin);
   function convergenceMotion(f,foe) {
     const m=f.move,c=f.convergence,t=f.t;
+    if(f.endeavor){
+      // O parceiro só abre a sequência. No solo, o próprio lutador
+      // lança o rival. Não perseguir uma esquiva, defesa ou troca.
+      f.vx=0;
+      if(c.hitAt==null){if(!t&&m.air)f.vy=Math.min(3,f.vy);return}
+      const dt=t-c.hitAt;
+      if(dt<2||dt>m.intervalo)return;
+      if(dt===2)f.vy=17.6;
+      const restante=(foe.x-f.x)*c.dir-126;
+      f.vx=c.dir*clamp(restante/(m.intervalo+1-dt),0,34);
+      return;
+    }
     const gap=Math.max(0,(foe.x-f.x)*c.dir-rules.body-18);
     let step=0;
     if (f.id===0) {
@@ -57,7 +118,16 @@
     c.bottom=f.y;
     c.top=f.y+m.maxY;
     c.contact=f.y+m.contact;
-    switch (f.id) {
+    switch (lutador(f)) {
+      case 6:
+        if(c.hitAt==null){
+          c.from=f.x;c.to=inStage(f.x+c.dir*m.range);
+          c.bottom=0;c.top=m.maxY;c.contact=foe.y+89;
+        }else{
+          c.from=f.x;c.to=inStage(f.x+c.dir*216);
+          c.bottom=Math.max(0,f.y-98);c.top=f.y+303;c.contact=foe.y+m.contact;
+        }
+        break;
       case 0:
       case 3:
         c.to=inStage(f.x+c.dir*m.reach);
@@ -102,6 +172,7 @@
   // A família fica no comando enfileirado e na instância, nunca em V.moves.
   const tierNumber={light:1,medium:2,heavy:3};
   const labNames=V.labNames={
+    6:{P1:'Jab curto',P2:'Direto de avanço',P3:'Cruzado de direita',K1:'Chute baixo',K2:'Chute frontal',K3:'Chute alto'},
     1:{P1:'Fio de neve',P2:'Ponta de quartzo',P3:'Gume do inverno',K1:'Geada rasa',K2:'Lança de gelo',K3:'Arco boreal'},
     2:{P1:'Dorso de rocha',P2:'Aperto tectônico',P3:'Colapso',K1:'Abalo',K2:'Bota de basalto',K3:'Pilar de granito'},
     4:{P1:'Palma vazia',P2:'Dobra do eco',P3:'Sino violeta',K1:'Sombra rente',K2:'Chute do espelho',K3:'Meia-lua violeta'},
@@ -128,15 +199,17 @@
   const airFeet=[[106,132,76],[124,132,55],[100,149,72],[106,132,76],[124,132,156],[124,132,87]];
   const airMediumHand=[146,165,146,146,174,144];
   V.golpeSeis=labMove;
-  function labMove(id,move,family){
+  function labMove(id,move,family,nome=id){
+    if(id===6)id=2;
     const tier=tierNumber[move.id];
     if(!tier||!labNames[id])return move;
     const labStrike=family+tier,kick=family==='K';
-    const m={...move,labStrike,name:labNames[id][labStrike]+(move.air?' · ar':'')};
+    const m={...move,labStrike,name:labNames[nome][labStrike]+(move.air?' · ar':'')};
     if(move.air){
       m.contact=kick?airFeet[id][tier-1]:tier===2?airMediumHand[id]:tier===1?164:104;
       if(kick)m.range+=tier===1?2:6;
     }else if(kick){
+      if(move.ritmoChuteOuAr)Object.assign(m,move.ritmoChuteOuAr);
       const [h0,h1,bottom,top]=kickBoxes[id][tier];
       m.labTip=[h0,h1];m.minY=bottom;m.maxY=top;m.contact=h0;
       if(tier===1)m.level='low';
@@ -161,7 +234,7 @@
   }
   // Têmpera. O recuo do golpe confirmado usa os passos até a liberação,
   // sem mexer na velocidade de defesa ou em assistências. advance consome o último.
-  const pillar={...V.moves[2].titan,pillar:true,damage:161,stun:59,launch:21.5,push:7.4,stop:17,maxY:340};
+  const pillar={...V.moves[2].titan,pillar:true,damage:235,stun:59,launch:21.5,push:7.4,stop:17,maxY:340};
   const groundDrag={light:.84,chisel:.84,medium:.86,heavy:.90,low:.86,special:.91};
   // Maestria · par de pontas (x,y) das poses ativas 4 e 5 de cada lutador.
   // Dados locais de corpo.js, arredondados uma vez. A simulação independe
@@ -203,7 +276,7 @@
       return {pose:4+n/2,split:clamp(.52+x*.0011,.54,.78),min:floor,max:top,x,y};
     });
   }
-  const formas=V.roster.map(f=>Object.fromEntries(Object.keys(pontas).map(k=>[k,perfis(f.id,k)])));
+  const formas=V.roster.slice(0,6).map(f=>Object.fromEntries(Object.keys(pontas).map(k=>[k,perfis(f.id,k)])));
   const half=43,heightOf=f=>f.low?127:214;
   function profile(f,m){
     const age=f.t-m.startup;
@@ -214,6 +287,7 @@
   }
   function volume(f,m,isMain,out){
     const c=f.convergence;
+    out.leque=false;
     if(m.id==='titan'){
       // A falha varre o piso. O feixe, se confirmado, irrompe no ponto fixo da fratura.
       const tip=Math.min(m.range,240+Math.max(0,f.t-m.startup)*38);
@@ -227,6 +301,16 @@
     const b=isMain?profile(f,m):null;
     out.dir=f.dir;out.start=f.x-(isMain?0:24)*f.dir;out.end=f.x+m.range*f.dir;
     out.bottom=f.y+m.minY;out.top=f.y+m.maxY;
+    if(m.tecnica==='special'){
+      // O mesmo leque parte da mão e abre progressivamente. O alcance e
+      // a altura dos fios não saltam para a última pose no primeiro passo.
+      const age=clamp(f.t-m.startup,0,3);
+      out.end=f.x+f.dir*(225+71*age);
+      out.bottom=f.y+105-26*age;out.top=f.y+197+26*age;
+      out.leque=true;
+    }else if(m.tecnica==='skill'){
+      out.top=f.y+Math.min(m.maxY,92+60*Math.max(0,f.t-m.startup));
+    }
     out.pose=b?b.pose:0;
     out.seam=b?f.x+f.dir*m.range*b.split:out.end;
     out.lo=b?f.y+clamp(b.min,m.minY,m.maxY):out.bottom;
@@ -239,8 +323,18 @@
     return out;
   }
   const distal=(v,x)=>(x-v.seam)*v.dir>0;
+  // A borda distante representa a altura máxima. Perto do punho,
+  // recortar a colisão e a faísca na seção realmente ocupada pelo fogo.
+  function meiaAltura(v,x){
+    const largura=(v.end-v.start)*v.dir-98;
+    return Math.max(26,(v.top-v.bottom)*.5*clamp(((x-v.start)*v.dir-98)/largura,0,1));
+  }
   function intersects(v,d){
     if((d.x-v.start)*v.dir<0||(d.x-v.end)*v.dir>0)return false;
+    if(v.leque){
+      const y=(v.top+v.bottom)*.5,h=meiaAltura(v,d.x);
+      return d.y<=y+h&&d.y+heightOf(d)>=y-h;
+    }
     const tip=distal(v,d.x);
     return d.y<=(tip?v.hi:v.top)&&d.y+heightOf(d)>=(tip?v.lo:v.bottom);
   }
@@ -250,6 +344,12 @@
     if(hi>=lo)point.y=clamp(point.y,lo,hi);
   }
   const missileHit=(p,d)=>Math.abs(p.x-d.x)<=p.r+half&&p.y+p.r>=d.y&&p.y-p.r<=d.y+heightOf(d);
+  // Preservar o ponto habitual na frente do corpo quando possível,
+  // limitando a faísca à interseção real, inclusive em contato de raspão.
+  function missileContact(point,p,d){
+    point.x=clamp(d.x-p.dir*32,Math.max(d.x-half,p.x-p.r),Math.min(d.x+half,p.x+p.r));
+    point.y=clamp(p.y,d.y,d.y+heightOf(d));
+  }
   function bodyLimit(a,b){
       const high=a.y>b.y?a:b, low=a.y>b.y?b:a;
       // Reconstrói a separação de forma gradual na descida antes de tocar os ombros.
@@ -257,15 +357,54 @@
       const descending=high.vy<low.vy && (free.has(high.state) || high.move?.air);
       return height<=200 ? rules.body : descending ? rules.body*clamp((251-height)/51,0,1) : 0;
   }
-  V.Caixas={heightOf,half,gesto,volume,intersects,missileHit,bodyLimit,forjaStrike};
+  // Usar a mesma janela de cada pulso na simulação e no inspetor.
+  function janela(f,target){
+    const m=f.move,a=f.salva;
+    if(!m?.partes)return !f.spent;
+    if(!a)return !f.spent&&f.t-m.startup<m.janela;
+    return a.hits<m.partes.length&&f.t===a.hitAt+a.hits*m.intervalo&&
+      target.state==='hit'&&target.chain===a.chain&&target.reactionMove===m.id&&lutador(target)===a.alvo;
+  }
+  V.Caixas={heightOf,half,gesto,volume,intersects,missileHit,bodyLimit,forjaStrike,janela};
   const travel=(mu,ticks)=>(1-mu**ticks)/(1-mu);
   const groundSpeed=(move,drag)=>{
     const ticks=move.stun-1;
     const distance=move.push*travel(.86,ticks);
     return distance/travel(drag,ticks);
   };
+  // Só há ajuste se a reação veio do golpe que está sendo cancelado.
+  // Limitar o recuo ao alcance disponível, sem puxar ou teleportar o rival.
+  function followup(f,d,move){
+    const r=d.recoil,prev=f.move?.id,id=move.id;
+    if(f.endeavor||!f.landed||r?.source!==f.id||r.side!==f.side||r.move!==prev)return move;
+    const launch=f.id===2 && id==='super' && prev==='special';
+    const close=(f.id===2 || f.id===4) && id==='special' && prev==='heavy' && !d.y && !f.move.air;
+    if ((launch || close) && d.vx*f.dir>0) {
+      const ticks=move.startup+1, drag=launch?.97:r.drag;
+      const maxTravel=move.range-(launch?.5:.25)+ticks*move.drive-Math.abs(d.x-f.x);
+      const limit=Math.max(0,maxTravel/travel(drag,ticks));
+      if(Math.abs(d.vx)>limit){
+        r.beforeCancel=d.vx;
+        d.vx=f.dir*limit;
+      }
+    }
+    if(f.id===3){
+      // Só a entrada de médio/joelhada estende a reação a dois leves.
+      if ((id==='medium'||id==='knee') && r.doubleJab) {
+        d.remaining++;
+        r.duration++;
+      }
+      // A joelhada dá dois passos extras para encaixar o Corte de rajada.
+      if (id==='medium' && prev==='knee')return {...move,stun:move.stun+2};
+    }
+    return move;
+  }
   function placeContact(point,f,d,m,pickup,box) {
     const height=heightOf(d);
+    // A reação pode desfazer o agachamento antes da renderização.
+    // Guardar a faixa original para a arte, sem alterar a resolução do golpe.
+    point.targetBottom=d.y;
+    point.targetHeight=height;
     const targetHeight=pickup?36:m.labStrike?m.contact:m.id==='axe'?m.contact:m.id==='fallFinish'?(m.contact??74):m.air?
       (m.id==='light'?173:m.id==='heavy'?110:134):
       m.contact??({light:156,medium:126,heavy:177,low:42,launcher:151,anti:171,skill:158,rush:129,special:135}[m.id]??125);
@@ -369,12 +508,12 @@
       if(f.state!=='block'||!f.hp||f.y||f.inv||!f.defesa)return false;
       const s=f.side;
       if(g.teams[s].energy<nivelReversao){g.error(f,'Reversão exige 1 nível');return false}
-      const m={...V.moves[f.id][V.perfilDefensivo[f.id].golpe],reversao:true,gain:0};
+      const m={...V.moves[lutador(f)][V.perfilDefensivo[lutador(f)].golpe],reversao:true,gain:0};
       g.addMeter(s,-nivelReversao);
       setState(f,'attack',duration(m),m);
       f.inv=m.startup+2;f.vx=f.dir*m.drive;f.linked=false;
       marcar(f,'reversal',f.inv);
-      g.emit('special',f,m.id,m.name,{reversao:true});
+      g.emit(f.endeavor?'swing':'special',f,m.id,m.name,{reversao:true});
       g.emit('reversal',f,m.id,'Reversão',{dir:f.dir,custo:nivelReversao,tecnica:m.name});
       return true;
     }
@@ -451,11 +590,49 @@
     return {aceita,iniciar,mudou,passo,proteger,bloquear,resposta,recupera,aerea,
       interrompe,reverter,pulso,treino,cpu,nivelReversao,nivelInterrupcao};
   })();
+  // R32. Apenas técnicas de corpo a corpo. Os valores são a força de cada
+  // contato e o intervalo (passos ativos, sem contar as pausas). Não são dano.
+  const contatosFisicos=[
+    {special:[2,32,74],rush:[3,39,90],skill:[3,37,85]}, // Kairo
+    {rush:[3,36,84]},                                    // Nyra, somente de perto
+    {special:[3,45,110],rush:[3,44,102]},                // Orun
+    {special:[3,32,72],rush:[3,34,82],skill:[3,33,80]}, // Lume
+    {rush:[2,34,78]},                                   // Sael
+    {},                                                 // Íon usa descargas e armadilhas
+    {rush:[2,22,42,79],skill:[5,36,80]}                 // Endeavor
+  ];
+  const pausaFisica=forca=>clamp(Math.round(forca/11),3,12);
+  function iniciarContato(f,d,m,point,original){
+    const id=lutador(f),perfil=contatosFisicos[id]?.[m.id];
+    if(!perfil||m.reversao||m.partes||m.cost||m.type!=='strike'||m.ender||
+       (id===1&&Math.abs(d.x-f.x)>205))return;
+    const intervalo=perfil[0],total=perfil.length-1;
+    // A batida na parede já tem sua própria pausa. Não a antecipe nem
+    // encaixe outra faísca na trajetória de retorno.
+    if(m.id===V.footwork[f.id].wall){
+      const margem=f.dir>0?rules.width-rules.margin-d.x:d.x-rules.margin;
+      if(margem<=V.footwork[f.id].force*intervalo*(total-1))return;
+    }
+    // Uma colisão tardia mantém o impacto único em vez de estender o golpe.
+    if(f.t+intervalo*(total-1)>=m.startup+m.active)return;
+    // Em uma sequência, respeite a janela inicial do comando seguinte.
+    const primeira=d.state==='hit'&&d.chain?Math.max(5,pausaFisica(perfil[1])):pausaFisica(perfil[1]);
+    f.contatoFisico={perfil,proximo:f.t+intervalo,indice:2,alvo:lutador(d),dir:f.dir,
+      restante:Math.max(0,original-primeira)};
+    point.hitIndex=1;
+    point.hitTotal=total;
+    return primeira;
+  }
+
   function setState(f,state,lock=0,move=null) {
     if (free.has(state) && f.state === state) return;
+    if(f.atritoR2){f.atritoR2=0;f.pisoR2=null}
     if (f.defesa) Defesa.mudou(f,state);
     if (f.convergence) f.convergence=null;
+    if (f.salva) f.salva=null;
+    if (f.contatoFisico) f.contatoFisico=null;
     if(f.epicentre)f.epicentre=null;
+    if(f.ignicao!=null)delete f.ignicao;
     if(f.estopim)f.estopim=null;
     if(f.lancamento&&state!=='ko')f.lancamento=null;
     if(f.titanFall)f.titanFall=false;
@@ -479,11 +656,15 @@
     f.spent = f.landed = false;
     f.low = state === 'guardLow' || state === 'crouch' || move?.id === 'low' || move?.id==='chisel';
   }
-  function makeFighter(id,side) {
-    const health = V.roster[id].hp;
+  function makeFighter(escolha,side) {
+    // O id físico orienta colisões, gravidade e as pranchas. A ficha
+    // original identifica o participante mesmo com um Orun na equipe.
+    if(escolha===6)V.registrarEndeavor();
+    const id=escolha===6?2:escolha,health=V.roster[escolha].hp;
     const f = {id, side, x:pos(side), y:0, dir:side?-1:1, vx:0, vy:0,
       hp:health,maxHp:health,cd:0,inv:0,shield:0,airTech:false,
       backAge:99,wasBack:false,chain:0,airHits:0,lastDamage:0};
+    if(escolha===6){f.endeavor=true;f.lutador=6}
     setState(f,'idle');
     Defesa.iniciar(f);
     return f;
@@ -507,6 +688,7 @@
     reset() {
       this.teams = (this.options.teams || [[0,1,2],[3,4,5]]).map((ids,side) => freshTeam(ids,side,this.practice));
       this.frame = this.stop = this.transition = 0;
+      this.pulsoContato=null;
       this.superFreeze=null;
       this.grip=null;
       this.forjaSlow=0;
@@ -526,10 +708,14 @@
     active(s) { return this.teams[s].members[this.teams[s].active]; }
     reserves(s) { return this.teams[s].members.filter((_,i) => i !== this.teams[s].active); }
     addMeter(s,amount) {
-      this.teams[s].energy = clamp(this.teams[s].energy + amount,0,rules.energyMax);
+      // Somar em milionésimos evita perder uma barra por erro de ponto flutuante.
+      const valor=this.teams[s].energy+amount;
+      this.teams[s].energy=clamp(Math.round(valor*1e6)/1e6,0,rules.energyMax);
     }
     emit(type,f,move=f.move?.id,text='',data={}) {
-      this.events.push({type,x:f.x,y:f.y+125,side:f.side,id:f.id,move,text,...data});
+      const e={type,x:f.x,y:f.y+125,side:f.side,id:f.id,move,text,...data};
+      if(f.endeavor){e.endeavor=true;e.lutador=6}
+      this.events.push(e);
     }
     error(f,text) {
       if (f.side === 0 || this.mode === 'versus') this.emit('error',f,'',text);
@@ -551,7 +737,7 @@
           p.wasBack = true;
           p.backAge = 99;
         } else if (this.dummy === 'attack') {
-          if (Math.abs(p.x-foe.x) > V.moves[p.id].medium.range-10) held[right?'right':'left'] = true;
+          if (Math.abs(p.x-foe.x) > V.moves[lutador(p)].medium.range-10) held[right?'right':'left'] = true;
           else if (free.has(p.state)) pressed.medium = true;
         }
         return {held,pressed};
@@ -563,9 +749,9 @@
       const p=input.pressed || {}, h={...input.held,...p};
       const team=this.teams[s], f=this.active(s), last=team.last;
       if(f.state==='activation')return;
-      if(p.sol && f.id===2){
+      if(p.sol && f.id===2&&!f.endeavor){
         V.Classico?.limpar(this,s);
-        if(!f.y && f.move?.id!=='titan')team.queued={id:'titan',life:9};
+        if(!f.y && f.move?.id!=='titan')team.queued={id:'titan',life:rules.attackBuffer};
         return;
       }
       // O salto pode ter cruzado o rival depois do último control. Quem já
@@ -590,7 +776,10 @@
       else if (giro) id=giro.id;
       else if (p.tag) id='tag';
       else if (p.a1 || p.a2) id='call';
-      else if (p.team) id=this.options.simple?.[s] && team.energy<V.moves[f.id].team.cost ? 'super':'team';
+      else if(p.team){
+        const local=s===0||this.mode==='versus'||this.practice&&this.dummy!=='cpu';
+        id=local&&this.options.simple?.[s]&&!h.down?'super':'team';
+      }
       else if (chord('special','heavy')) id='super';
       else if (f.defesa && f.state==='block' && chord('medium','heavy')) id='reversal';
       else if (f.defesa && f.state==='hit' && chord('light','heavy')) id='burst';
@@ -611,7 +800,7 @@
       else if (p.taunt && f.state==='idle' && !f.y && !f.inv && !this.stop &&
           !team.queued && this.frame>=(f.tauntReady||0) &&
           !Object.keys(h).some(k=>k!=='taunt' && h[k])) id='taunt';
-      if (!id) return;
+      if (!id||vedado(f,id)) return;
       if(id==='titan' && f.move?.id==='titan')return;
       const next={id,life:rules.buffer,dash,alt:!!h.down,slot:(p.a2||p.tag&&h.down)?1:0};
       // Conserva o botão de origem na fila. Assim, duas pressões próximas
@@ -629,12 +818,12 @@
         const q=team.queued;
         if (q?.id==='step' && (jumping[id] || next.variant) && f.landed) { q.after=next; return; }
         if (id==='dash' && q && q.id!=='dash') return;
-        if (jumping[id] || next.variant || specials.has(id) || id==='jump' || id==='super') next.life=9;
-        if (f.landed && f.move?.air && f.move.id==='heavy' && (id==='rush'||id==='low')) next.life=12;
+        if (jumping[id] || next.variant || specials.has(id) || id==='jump' || id==='super') next.life=rules.attackBuffer;
+        if (f.landed && f.move?.air && f.move.id==='heavy' && (id==='rush'||id==='low')) next.life=rules.landingBuffer;
         // Preserva dois toques distintos durante a pausa de um lançamento confirmado.
         if (q?.id==='jump' && chaseMove(f) && jumping[id]) { q.after=next; return; }
         if (p.up && chaseMove(f) && jumping[id]) {
-          team.queued={id:'jump',life:9,after:next}; return;
+          team.queued={id:'jump',life:rules.attackBuffer,after:next}; return;
         }
       }
       team.queued=next;
@@ -658,8 +847,14 @@
       setState(f,f.y>0?'fall':'idle');
       f.chain=0;
     }
+    superWindow(f) {
+      // A ação é avançada antes da consulta do cancelamento. Não incluir
+      // o passo em que o lutador já terá voltado ao estado livre.
+      if (!f.landed || !this.canCancel(f,'super')) return 0;
+      return Math.max(0,Math.min(f.remaining-1,cancelDeadline(f.move)-f.t));
+    }
     canCancel(f,id) {
-      if (!attacking(f)) return false;
+      if (!attacking(f)||vedado(f,id)) return false;
       if (f.move.ender||f.move.reversao||f.move.id==='titan'||f.estopim) return false;
       if(id==='estopim')return f.id===0&&!!f.landed&&this.canCancel(f,'super');
       const a=f.move.id;
@@ -667,27 +862,27 @@
           (id==='throw'||id==='grab') && ['medium','light','low','chisel','knee'].includes(a)) && f.t<=rules.chord && !f.spent) return true;
       if (f.landed) {
         if (a==='light' && id==='heavy' && f.move.air && f.y>0 &&
-            f.t<=f.move.startup+f.move.active+9) return true;
+            f.t<=cancelDeadline(f.move)) return true;
         if (id==='jump' && chaseMove(f)) {
-          const window=f.id!==0 && a==='launcher'?f.move.active+9:12;
+          const window=f.id!==0 && a==='launcher'?f.move.active+rules.cancelRecovery:12;
           return f.t<=f.move.startup+window;
         }
         if (a==='heavy' && f.move.air && !f.y && ['rush','low'].includes(id)) return true;
       }
-      if (!f.landed || f.t > f.move.startup+f.move.active+9) return false;
+      if (!f.landed || f.t > cancelDeadline(f.move)) return false;
       if (a==='launcher' && id==='jump') return true;
       if (a==='throw'||a==='grab'||a==='team'||a==='super') return false;
       if (['super','team','tag'].includes(id)) return true;
       if (a==='light' && !f.move.air && ['chisel','knee'].includes(id)) return true;
       if (a==='chisel') return ['knee','medium','heavy','low','rush','special'].includes(id) ||
-        V.roster[f.id].cancels.includes('light>'+id);
+        V.roster[lutador(f)].cancels.includes('light>'+id);
       if (a==='knee') return ['medium','heavy','launcher'].includes(id) || specials.has(id);
       if (a==='light' && f.move.air && id==='axe') return true;
       if (a==='axe' && f.y>0) return ['medium','heavy','special'].includes(id);
       if (a==='light' && ['medium','low'].includes(id)) return true;
       if (a==='medium' && (id==='heavy' || specials.has(id))) return true;
       if (a==='light' && id==='rush') return true;
-      return V.roster[f.id].cancels.includes(a+'>'+id);
+      return V.roster[lutador(f)].cancels.includes(a+'>'+id);
     }
     call(f,cmd) {
       const s=f.side, team=this.teams[s], sub=this.reserves(s)[cmd.slot];
@@ -696,15 +891,15 @@
       const link=f.move?.id==='super' && f.landed && !f.linked &&
         f.t < f.move.startup+f.move.active+12 && this.active(1-s).state==='hit';
       if (!link && (f.state==='stagger'||f.state==='hit'||f.state==='block'||f.state==='knockdown'||f.state==='exit'||f.state==='enter')) return;
-      const m=V.moves[sub.id][link?'link':cmd.alt?'alt':'assist'];
-      if (team.energy<m.cost) return this.error(f,'Falta energia');
+      const m=V.moves[lutador(sub)][link?'link':cmd.alt?'alt':'assist'];
+      if (team.energy<m.cost) return this.error(f,'Exige '+m.cost+' níveis');
       if (link) {
         this.addMeter(s,-m.cost);
         f.linked=true;
         this.stop=Math.max(this.stop,rules.bigFreeze);
       }
       sub.cd=rules.assistCd;
-      const ally=makeFighter(sub.id,s);
+      const ally=makeFighter(lutador(sub),s);
       ally.dir=f.dir;
       ally.x=clamp(f.x-f.dir*38,rules.margin,rules.width-rules.margin);
       if (link) ally.x=clamp(this.active(1-s).x-f.dir*219,rules.margin,rules.width-rules.margin);
@@ -726,7 +921,7 @@
       f.vx=f.vy=0;
       f.inv=cost?8:0;
       setState(f,'exit',cost?6:10);
-      this.emit('tag',f,'tag',V.roster[sub.id].name);
+      this.emit('tag',f,'tag',V.roster[lutador(sub)].name);
     }
     join(s) {
       const team=this.teams[s], previous=this.active(s);
@@ -753,7 +948,7 @@
       if (!f.landed || !m || !forjaStrike(m) || m.ender ||
           !d.hp || d.state!=='hit' || !d.chain || d.recoil?.source!==f.id ||
           d.recoil.side!==s || d.recoil.move!==m.id || d.inv || combo.hits>=rules.maxHits ||
-          f.t>m.startup+m.active+8 || !!m.air!==air) return true;
+          f.t>m.startup+m.active+rules.branchRecovery || !!m.air!==air) return true;
       if (air && !['light','medium','axe'].includes(m.id)) return true;
       if (!air && !['medium','low','heavy','special','rush','light','chisel','knee'].includes(m.id) &&
           !(f.id===5 && m.id==='skill')) return true;
@@ -770,7 +965,7 @@
         return true;
       }
       if (combo.hits<2) return true;
-      const end=air?'fallFinish':'ruin',move=V.moves[f.id][end];
+      const end=air?'fallFinish':'ruin',move=V.moves[lutador(f)][end];
       setState(f,'attack',duration(move),move);
       f.rupturaFrom=m.id;
       f.rupturaEnd=end;
@@ -780,10 +975,11 @@
       return true;
     }
     perform(f,cmd,h) {
+      if(vedado(f,cmd.id)||vedado(f,cmd.variant))return true;
       // A ativação é arbitrada para os dois lados antes da primeira física.
       if(cmd.id==='titan')return false;
       if(cmd.id==='estopim'&&(f.id!==0||f.y||f.vy||f.estopim||this.active(1-f.side).lancamento))return true;
-      const variant=cmd.variant && !!V.moves[f.id][cmd.variant].air===(f.y>0);
+      const variant=cmd.variant && !!V.moves[lutador(f)][cmd.variant].air===(f.y>0);
       const id=variant?cmd.variant:cmd.id, s=f.side, team=this.teams[s];
       if (id==='jump' && Defesa.recupera(f)){Defesa.aerea(this,f,h);return true}
       if (f.state==='taunt') return false;
@@ -821,7 +1017,7 @@
         if (air && (!f.airTech || f.defesa?.aereaUsada)) return false;
         const follow=f.move?.id==='launcher';
         f.vy=air?7:follow?16.5:rules.jump;
-        f.vx=follow?f.dir*5.6:(Number(!!h.right)-Number(!!h.left))*V.roster[f.id].speed;
+        f.vx=follow?f.dir*5.6:(Number(!!h.right)-Number(!!h.left))*V.roster[lutador(f)].speed;
         {
           f.pursuit=chaseMove(f);
           if (f.pursuit) {
@@ -837,12 +1033,12 @@
         setState(f,'jump');
       } else if (id==='dash') {
         const back=cmd.dash!==f.dir;
-        f.vx=cmd.dash*V.roster[f.id].speed*(back?1.8:2.27);
+        f.vx=cmd.dash*V.roster[lutador(f)].speed*(back?1.8:2.27);
         f.backstep=back;
         setState(f,'dash',rules.dash);
         if (back) f.inv=5;
       } else {
-        let move=V.moves[f.id][id];
+        let move=V.moves[lutador(f)][id];
         if (team.energy < move.cost) {
           this.error(f,move.cost===1?'Exige 1 nível':'Exige '+move.cost+' níveis');
           return true;
@@ -851,37 +1047,22 @@
           this.error(f,'Ainda em campo');
           return true;
         }
-        if (air && id==='team') move={...move,air:true};
+        if (air && (id==='team'||f.endeavor&&move.tecnica)) move={...move,air:true};
         else if (air && !move.air) move={...move,air:true,level:'high',minY:-100,maxY:175,drive:0};
         const confirmed=id==='team' && f.landed && this.active(1-s).state==='hit';
         // A marca de Nyra começa um passo mais cedo ao cancelar de um acerto.
         if (confirmed && f.id===1) move={...move,startup:move.startup-1};
-        if (air && jumping[id]) move={...move,...airMove(f.id,move)};
-        if(cmd.family&&!variant)move=labMove(f.id,move,cmd.family);
-        this.addMeter(s,-move.cost);
-        // Antes do cancelamento, não há correção de trajetória. Preservar
-        // as confirmações no alcance máximo sem estender a caixa do golpe.
-        if (f.landed) {
-          const d=this.active(1-s),r=d.recoil,prev=f.move?.id;
-          if (r?.source===f.id && r.side===s && r.move===prev) {
-            const launch=f.id===2 && id==='super' && prev==='special';
-            const close=(f.id===2 || f.id===4) && id==='special' && prev==='heavy' && !d.y && !f.move.air;
-            if ((launch || close) && d.vx*f.dir>0) {
-              const ticks=move.startup+1, drag=launch?.97:r.drag;
-              const maxTravel=move.range-(launch?.5:.25)+ticks*move.drive-Math.abs(d.x-f.x);
-              d.vx=f.dir*Math.min(Math.abs(d.vx),Math.max(0,maxTravel/travel(drag,ticks)));
-            }
-            // Dois leves de Lume só estendem a reação para a entrada do médio.
-            if (f.id===3 && (id==='medium'||id==='knee') && r.doubleJab) {
-              d.remaining++;
-              r.duration++;
-            }
-            // O giro após a joelhada segura dois passos para o Corte de rajada
-            // no limite do combo. Mantém o médio isolado com o tempo anterior.
-            if (f.id===3 && id==='medium' && prev==='knee')
-              move={...move,stun:move.stun+2};
-          }
+        if (air && jumping[id]) {
+          if(move.ritmoChuteOuAr)move={...move,...move.ritmoChuteOuAr};
+          move={...move,...airMove(f.id,move)};
         }
+        if(cmd.family&&!variant)move=labMove(f.id,move,cmd.family,lutador(f));
+        // Íon ganha quatro passos para se posicionar depois de armar a
+        // Bobina no neutro. Sem adiantar o disparo ou encurtar cancelamentos.
+        if(V.recursos?.equilibrio&&f.id===5&&move.type==='trap'&&id==='rush'&&!air&&
+           free.has(f.state)&&this.active(1-s).state!=='hit')move={...move,recovery:move.recovery-4};
+        this.addMeter(s,-move.cost);
+        if(f.landed)move=followup(f,this.active(1-s),move);
         f.linked=false;
         f.vx=air ? f.vx*(jumping[id]||id==='axe'?style.carry:0.68) : 0;
         const prev=f.landed && f.move && forjaStrike(f.move) && forjaStrike(move)?f.move.id:'';
@@ -898,7 +1079,10 @@
           const reach=move.range+(node?move.extension:0);
           f.convergence={origin:f.x,dir:f.dir,aim:inStage(f.x+f.dir*reach),confirmed,
             boost:!!node,node:node?.x??null,evaded:false};
-          if (f.id===2) {
+          if(f.endeavor){
+            const partner=this.reserves(s).find(a=>a.hp>0&&!a.cd);
+            f.convergence.partner=partner?lutador(partner):null;
+          }else if (f.id===2) {
             const target=this.active(1-s);
             const gap=(target.x-f.x)*f.dir;
             // A fissura fica travada na projeção do impulso inicial.
@@ -924,7 +1108,7 @@
     control(s) {
       let f=this.active(s);
       if(f.state==='activation'){
-        const m=V.moves[f.id].titan;
+        const m=V.moves[lutador(f)].titan;
         setState(f,'attack',duration(m),m);
         f.vx=0;f.linked=false;
         f.epicentre={crack:-1,burst:-1,land:-1,x:f.x,hitAt:-1,chain:0};
@@ -952,10 +1136,13 @@
       if (q) {
         // O Estopim é arbitrado para os dois jogadores antes da física.
         if (q.id!=='estopim' && this.perform(f,q,h)) team.queued=q.after||null;
-        else if (--q.life<=0) team.queued=null;
+        else if (--q.life<=0) {
+          team.queued=null;
+          this.inspector?.expired(s,q,this.frame);
+        }
         if(q.classic&&team.queued!==q){
           const started=q.id==='step'?f.rupturaStep&&f.t===0:f.move?.id===(q.id==='end'?q.classic:q.id)&&f.t===0;
-          if(started)team.classicLast={id:q.classic,actor:f.id,frame:this.frame,front:q.front};
+          if(started)team.classicLast={id:q.classic,actor:lutador(f),frame:this.frame,front:q.front};
         }
       } else if(h.saltoMantido&&h.up&&!h.down&&!f.y&&!f.vy&&free.has(f.state)){
         // Reaproveita o salto normal no primeiro passo livre após tocar o
@@ -965,7 +1152,7 @@
       const profile=V.ruptura[f.id];
       if (f.state==='block') f.low=!!h.down;
       if (free.has(f.state)) {
-        const speed=V.roster[f.id].speed,style=V.footwork[f.id];
+        const speed=V.roster[lutador(f)].speed,style=V.footwork[f.id];
         if (f.y>0 || f.vy>0) {
           if (!f.pursuit && f.state==='jump' && f.t===4 && f.vy>13 && !h.up) f.vy-=style.cut;
           if (!f.pursuit && f.vy<0) f.vy-=style.fall;
@@ -1001,6 +1188,9 @@
         f.vx=f.landed&&recovery>=10&&recovery<=39 ? -f.dir*114/(30*rules.estopim.scale) : 0;
       } else if (f.convergence) {
         convergenceMotion(f,foe);
+      } else if (f.endeavor&&attacking(f)&&f.move.id==='rush'){
+        const alcance=Math.max(0,(foe.x-f.x)*f.dir-rules.body);
+        f.vx=f.spent?0:f.dir*Math.min(alcance,jet[f.t-4]||0);
       } else if (attacking(f) && !f.y) {
         f.vx=f.t<f.move.startup+f.move.active?f.dir*f.move.drive:0;
         if (f.landed && forjaStrike(f.move)) {
@@ -1081,13 +1271,16 @@
     }
     physics(f) {
       if(f.lancamento){this.flight(f);return}
-      f.x=clamp(f.x+f.vx,rules.margin,rules.width-rules.margin);
+      if(V.recursos?.fisica && f.recoil) V.ImpactoR2?.voo?.(f);
+      const next=f.x+f.vx;
+      f.x=clamp(next,rules.margin,rules.width-rules.margin);
       const r=f.state==='hit' && f.recoil;
+      if(f.x!==next&&!f.y&&!f.vy&&(f.atritoR2||r?.kind==='hit'&&V.recursos?.fisica))f.vx=0;
       if (r) {
         const before=Math.abs(f.vx);
         f.vx*=(f.y>0||f.vy!==0) ? .97 : r.drag;
         if (r.kind==='wall') this.rebound(f,false,before);
-      } else if (f.state==='hit'||f.state==='block'||f.state==='stagger'||f.state==='knockdown') f.vx*=0.86;
+      } else if (f.state==='hit'||f.state==='block'||f.state==='stagger'||f.state==='knockdown') f.vx*=f.atritoR2||0.86;
       if (f.y>0 || f.vy) {
         if(f.titanFall && f.t===26){f.vy=-22;f.vx=f.dir*-5.8}
         f.y+=f.vy;
@@ -1101,6 +1294,7 @@
             this.stop=Math.max(this.stop,5);
             this.emit('seismicFall',owner,'titan','',{x:f.x,y:0});
           }
+          const incomingX=f.vx;
           f.y=f.vy=f.vx=0;
           f.airHits=0;
           f.airTech=false;
@@ -1113,6 +1307,8 @@
           else if (f.state==='hit' && f.remaining>4) {
             f.inv=f.remaining+6;
             setState(f,'knockdown',f.remaining+5);
+            if(r?.kind==='hit'&&f.hp&&V.recursos?.fisica)
+              V.ImpactoR2?.landing(f,impactSpeed,incomingX,this.frame);
           }
         }
       }
@@ -1148,11 +1344,37 @@
       this.projectiles.push({
         id:f.id,side:f.side,kind:m.type,move:m,dir:f.dir,r:m.r,
         primary:this.active(f.side)===f && specials.has(m.id),
-        color:V.roster[f.id].color,y:f.y+m.height,
+        color:V.roster[lutador(f)].color,y:f.y+m.height,
         x:clamp(f.x+(trap?m.range:68)*f.dir,rules.margin,rules.width-rules.margin),
-        speed:m.speed || 0, delay:m.delay || 0,
+        speed:m.speed || 0, delay:m.delay || 0, arming:m.delay>0,
         life:m.life || Math.ceil(m.range/m.speed)
       });
+    }
+    // O primeiro impacto já resolveu dano, defesa, medidor e lançamento.
+    // Só a apresentação recebe os próximos contatos. Não repetimos a
+    // confirmação de combo nem o crédito de um nocaute.
+    continuarContato(f){
+      const c=f.contatoFisico;
+      if(!c||f.t<c.proximo)return;
+      f.contatoFisico=null;
+      const d=this.active(1-f.side),m=f.move;
+      if(!attacking(f)||f.phase!=='active'||!f.landed||!f.hp||f.dir!==c.dir||
+         !d.hp||d.inv||lutador(d)!==c.alvo||d.state!=='hit'||d.reactionMove!==m.id||
+         d.t!==c.perfil[0]*(c.indice-1)||this.stop)return;
+      const box=volume(f,m,true,this.contactBox);
+      if(!intersects(box,d))return;
+      const force=c.perfil[c.indice],stop=pausaFisica(force);
+      const e={type:'hit',id:f.id,side:f.side,move:m.id,dir:f.dir,x:d.x-f.dir*32,
+        damage:force,forja:true,tecnica:m.tecnica,air:!!m.air,stop,
+        hitIndex:c.indice,hitTotal:c.perfil.length-1,targetId:lutador(d)};
+      if(f.endeavor){e.endeavor=true;e.lutador=6}
+      placeContact(e,f,d,m,false,box);
+      this.pulsoContato=e;
+      this.stop=stop;
+      if(++c.indice<c.perfil.length){
+        c.proximo+=c.perfil[0];
+        f.contatoFisico=c;
+      }
     }
     melee(f,pending) {
       const ep=f.epicentre;
@@ -1167,8 +1389,23 @@
           return;
         }
       }
-      if (!attacking(f) || f.phase!=='active' || f.spent) return;
-      const m=f.move, target=this.active(1-f.side);
+      if (!attacking(f) || f.phase!=='active') return;
+      const target=this.active(1-f.side);
+      let m=f.move;
+      if(!janela(f,target))return;
+      if(m.partes){
+        // Um acerto abre a próxima janela apenas contra o mesmo alvo
+        // ainda em reação. Bloquear o primeiro pulso encerra a sequência.
+        const i=f.salva?.hits||0;
+        const final=i===m.partes.length-1,dupla=m.id==='team';
+        m={...m,damage:m.partes[i],hitIndex:i+1,hitTotal:m.partes.length};
+        if(!final){
+          m.push=dupla?1.8:0;
+          m.launch=dupla?19.5:0;
+          m.stop=dupla?8:(i===2?5:4);
+          m.stun=dupla?32:17;
+        }
+      }
       if (ranged.has(m.type)) { this.spawn(f,m); f.spent=true; return; }
       if (m.type==='shield') {
         this.active(f.side).shield=m.duration;
@@ -1187,15 +1424,27 @@
       if (direct && m.air && f.y===0) return;
       if (m.type==='throw' && (target.y>0 || target.state==='hit' || target.state==='block')) return;
       if (m.id==='grab'&&(target.vy||target.state==='enter'||target.state==='exit'))return;
-      pending.push({f,target,m,projectile:false});
+      // Fixar a faixa que tocou o alvo antes de uma troca poder apagar a
+      // pose, o agachamento ou a fase ativa de um dos dois lados.
+      // contactBox é reutilizada pelo golpe seguinte.
+      let toque;
+      if(direct && box.pose){
+        const tip=distal(box,target.x);
+        toque={t:f.t,move:m,dir:f.dir,
+          lo:Math.max(target.y,tip?box.lo:box.bottom),
+          hi:Math.min(target.y+heightOf(target),tip?box.hi:box.top)};
+      }
+      pending.push({f,target,m,projectile:false,toque});
     }
     missiles(pending) {
       this.projectiles=this.projectiles.filter(p => {
         p.life--;
         p.x+=p.dir*p.speed;
         if (p.life<0 || p.x<0 || p.x>rules.width) return false;
-        if (this.inspector)p.arming=p.delay>0;
-        if (p.delay>0) {p.delay--; return true;}
+        // No passo em que o contador chega a zero ainda não há colisão.
+        // O aviso no piso e o inspetor usam a mesma fase da simulação.
+        p.arming=p.delay>0;
+        if (p.arming) {p.delay--; return true;}
         const target=this.active(1-p.side);
         if (!missileHit(p,target) || target.inv) return true;
         pending.push({f:p,target,m:p.move,projectile:true});
@@ -1203,7 +1452,7 @@
       });
     }
     catchGrip(f,d){
-      const orun=f.id===2,dir=f.dir,s=f.side;
+      const orun=f.id===2&&!f.endeavor,dir=f.dir,s=f.side;
       const pivot=clamp(f.x,rules.margin+(dir===1?183:0),rules.width-rules.margin-(dir===-1?183:0));
       const release=orun?53:23;
       const q=this.grip={s,dir,orun,age:0,release,land:release+(orun?27:23),from:f.x,start:d.x,pivot};
@@ -1278,7 +1527,9 @@
       if(this.inspector)this.inspector.capture(this,[]);
       if(!this.practice)this.results();
     }
-    impact({f,target:d,m,projectile,convergence,initialVy=d.vy,release=false},riposte=false) {
+    // Retorna quem sofreu dano (pode ser o atacante), false se não houve
+    // contato, ou undefined se a defesa/captura absorveu a tentativa.
+    impact({f,target:d,m,projectile,convergence,initialVy=d.vy,initialVx=d.vx,sourceVx=f.vx,release=false,toque},riposte=false,touched=0) {
       const s=f.side;
       // A armadilha pode sobreviver à troca. Nunca dá confirmação de golpe ao substituto.
       const forja=projectile ? !!f.primary :
@@ -1294,7 +1545,7 @@
         if(this.active(s)===f&&f.move===m&&f.state==='throw')this.catchGrip(f,d);
         return;
       }
-      if (m.air && d.move?.anti && d.phase!=='recovery') return;
+      if (m.air && d.move?.anti && d.phase!=='recovery') return false;
       // Na troca simultânea os dois golpes valem. Se o atacante já sofreu
       // o outro golpe, preserve sua reação em vez de retomar a pose de ataque.
       const followThrough=!projectile && f.state!=='hit';
@@ -1306,23 +1557,29 @@
         }
         return;
       }
-      if (!locked && m.type!=='throw' && m.id!=='team' && d.move?.type==='counter' && d.phase==='active' && !d.spent) {
-        const response=d.move;
-        d.spent=true;
-        this.emit('parry',d,response.id,'Reversão');
-        // Espelho vivo neutraliza o ataque em qualquer distância. A resposta
-        // tem o alcance do golpe de Sael, inclusive contra quem lançou um projétil.
-        const rival=this.active(s);
-        if(Math.abs(rival.x-d.x)<=response.range && rival.y<=d.y+response.maxY &&
-           rival.y+heightOf(rival)>=d.y+response.minY)
-          this.impact({f:d,target:rival,m:response,projectile:false},true);
+      if (mirrorReady(d,m)) {
+        const reply=mirrorReply(this,d);
+        if(reply&&!(touched&(1<<reply.target.side)))return this.impact(reply,true,touched);
         return;
       }
       const point={
         x:d.x+(f.x<d.x?-32:32),
         y:d.y+(m.level==='low'?42:d.low?91:m.level==='high'?166:125)
       };
-      const dir=convergence?.dir ?? (projectile && forja ? f.dir : this.active(s).x<d.x?1:-1);
+      if(m.tecnica){
+        point.tecnica=m.tecnica;
+        if(m.hitIndex){point.hitIndex=m.hitIndex;point.hitTotal=m.hitTotal}
+        if(m.tecnica==='super')point.y=clamp(f.y+149,d.y,d.y+heightOf(d));
+      }
+      // Uma assistência já disparada conserva a direção ao trocar de lado.
+      const dir=convergence?.dir ?? (projectile ? f.dir : this.active(s).x<d.x?1:-1);
+      if(toque && !pickup && toque.dir===dir){
+        point.toque=toque;
+        point.dir=dir;
+      }
+      const physics=forja&&!projectile&&!pickup&&V.recursos?.fisica?V.ImpactoR2:null;
+      const contact=physics?.contact(f,d,m,dir,sourceVx,initialVx);
+      if(contact)point.contatoR2=contact;
       if (convergence) {
         point.convergence=convergence;
         point.dir=dir;
@@ -1330,24 +1587,28 @@
         point.y=clamp(convergence.contact,Math.max(d.y,convergence.bottom),
           Math.min(d.y+heightOf(d),convergence.top));
       }
-      if (forja && projectile) {point.x=d.x-dir*32;point.y=clamp(f.y,d.y,d.y+heightOf(d));}
+      if (projectile) missileContact(point,f,d);
       else if (forja) point.y=pickup?36:clamp(m.tier?f.y+m.contact:point.y,Math.max(d.y,f.y+m.minY),Math.min(d.y+heightOf(d),f.y+m.maxY));
       if (!projectile && !convergence && !pickup) superposition(point,volume(f,m,forja,this.contactBox),d);
       const guarding=d.state==='guard' || d.state==='guardLow' || d.state==='block';
+      const impact=V.recursos?.impacto?V.ImpactoR2:null;
       const match=m.level==='mid' || (m.level==='low')===d.low;
       if (!locked && m.type!=='throw' && !riposte && (d.shield && free.has(d.state) || guarding && match)) {
         const low=d.low, perfect=guarding && (!d.defesa||match) && d.backAge<rules.perfect && d.state!=='block';
         if(d.defesa)Defesa.proteger(d,m,point,perfect,d.shield);
         d.shield=0;
-        this.addMeter(d.side,perfect?0.37:rules.guardGain);
-        this.addMeter(s,perfect?0:m.gain*0.33);
-        this.stop=Math.max(this.stop,perfect?7:3);
+        this.addMeter(d.side,perfect?rules.perfectGain:rules.guardGain);
+        this.addMeter(s,perfect?0:m.gain*.24);
+        const hold=impact?.pause(f,m,point.quebra?'break':perfect?'perfect':'block');
+        if(hold)point.stop=hold;
+        this.stop=Math.max(this.stop,hold??(perfect?7:3));
         this.emit(perfect?'perfect':'block',f,m.id,perfect?'Defesa perfeita':'Defesa',point);
         d.vx=dir*(perfect?1.3:(m.blockPush??m.push)*0.7);
         setState(d,perfect?'parry':'block',perfect?5:m.block);
         d.low=low;
         if (perfect) d.inv=9;
         if(d.defesa)Defesa.bloquear(this,d,m,point,perfect);
+        if(contact)physics.recoil(d,contact);
         return;
       }
       const resposta=!projectile&&this.active(s)===f&&m.resposta===true;
@@ -1361,9 +1622,10 @@
       combo.hits++;
       combo.timer=rules.comboDisplay;
       combo.moves.push(m.id);
-      const scale=Math.max(rules.minScaling,rules.scaling**(combo.hits-1));
+      abertura(this,f,d,m,combo,point);
+      const scale=escalaDano(combo,m);
       const baseDamage=m.damage+(convergence?.boost ? m.bonus : 0);
-      const power=Math.round(baseDamage*scale*(counter?rules.counterBonus:punish?rules.punishBonus:1));
+      const power=Math.round(baseDamage*scale*(point.repeticaoR7 ? .75 : 1)*(resposta?1.18:counter?rules.counterBonus:punish?rules.punishBonus:1));
       const damage=this.practice ? power : Math.min(d.hp,power);
       d.hp=Math.max(this.practice ? 1 : 0,d.hp-damage);
       d.lastDamage=damage;
@@ -1374,12 +1636,20 @@
       d.reactionMove=m.id;
       combo.damage+=damage;
       if (followThrough) f.landed=true;
-      this.addMeter(s,m.gain);
-      this.addMeter(d.side,0.1+damage/520);
-      this.stop=Math.max(this.stop,m.stop+(counter&&m.id!=='estopim'?1:0));
+      // Ação confirmada rende mais que absorver o golpe. Uma rajada de
+      // vários acertos dá ao defensor crédito pelo dano, sem bônus por pulso.
+      this.addMeter(s,m.gain*(point.repeticaoR7?.5:1)*Math.max(.55,1-.08*(combo.hits-1)));
+      this.addMeter(d.side,(m.cost?0:.04)+damage/680);
+      const hold=m.hitIndex&&m.hitIndex<m.hitTotal?m.stop:impact?.pause(f,m,counter?'counter':punish?'punish':'hit');
+      const fisico=impact&&forja&&!projectile&&!pickup&&!convergence&&!riposte&&
+        followThrough&&d.hp&&combo.hits<rules.maxHits&&specials.has(m.id)
+        ?iniciarContato(f,d,m,point,hold??m.stop):undefined;
+      const pause=fisico??hold??(m.stop+(counter&&m.id!=='estopim'?1:0));
+      if(hold)point.stop=hold;
+      this.stop=Math.max(this.stop,pause);
       if (forja) {
         placeContact(point,f,d,m,pickup,projectile||pickup||convergence?null:this.contactBox);
-        Object.assign(point,{forja:true,dir,projectile:!!projectile,air:!!m.air,last:d.hp===0,stop:m.stop+(counter?1:0)});
+        Object.assign(point,{forja:true,dir,projectile:!!projectile,air:!!m.air,last:d.hp===0,stop:pause});
         if (!projectile) {
           if (m.ender) {
             point.ender=true;
@@ -1393,9 +1663,27 @@
           if (followThrough)
             f.rupturaHit={at:this.frame,total:point.stop,hold:Math.max(2,Math.ceil(point.stop*V.ruptura[f.id].hold))};
         }
-        if (counter || punish) this.forjaSlow=counter?6:4;
+        // Na troca simultânea prevalece a maior pausa visual do passo.
+        if (counter || punish) this.forjaSlow=Math.max(touched?this.forjaSlow:0,counter?6:4);
       }
       if(m.id==='grab'){point.dir=dir;point.x=d.x;point.y=28}
+      if(m.tecnica==='special'||m.tecnica==='skill'){
+        const v=volume(f,m,forja,this.contactBox);
+        if(v.leque){
+          const y=f.y+151,h=meiaAltura(v,d.x);
+          point.y=clamp(y,Math.max(y-h,d.y),Math.min(y+h,d.y+heightOf(d)));
+        }else superposition(point,v,d);
+      }
+      if(m.hitIndex){
+        point.dir=dir;point.stop=pause;
+        if(followThrough&&f.move?.partes){
+          f.salva={hitAt:f.salva?.hitAt??f.t,hits:m.hitIndex,chain:combo.hits,alvo:lutador(d)};
+          if(convergence&&f.convergence){
+            convergence.hitAt=f.convergence.hitAt=f.salva.hitAt;
+            if(m.hitIndex===2){f.vy=-2.5;f.vx=0}
+          }
+        }
+      }
       if(m.id==='titan'){point.pillar=!!m.pillar;point.stop=this.stop;point.dir=dir}
       if(m.id==='estopim'){point.dir=dir;point.targetId=d.id;point.stop=m.stop}
       this.emit(counter?'counter':punish?'punish':'hit',f,m.id,
@@ -1449,7 +1737,7 @@
         if (kind==='wall') d.vx=dir*V.footwork[f.id].force;
         // O punho de Orun projeta para cima. Com o arrasto aéreo novo, igualar
         // a distância no primeiro instante em que o super pode alcançar o alvo.
-        if (f.id===2 && m.id==='special')
+        if (f.id===2 && !f.endeavor && m.id==='special')
           d.vx=dir*m.push*travel(.86,14)/travel(.97,14);
       }
       d.vy=Math.min(d.vy,liftCap);
@@ -1484,10 +1772,12 @@
         }
       }
       if (d.recoil) d.recoil.duration=d.remaining;
+      if(contact&&!breaker)physics.recoil(d,contact);
       if (breaker) {
         d.inv=36;
         this.emit('evade',d,'','Limite de combo');
       }
+      return d;
     }
     resolve(solarMask=0) {
       const pending=[];
@@ -1517,12 +1807,62 @@
       }
       // O primeiro acerto aéreo também move quem o aplica. Calcule a reação
       // do outro acerto a partir da trajetória anterior à troca.
-      if (pending.length>1) for (const c of pending) c.initialVy=c.target.vy;
-      const touched=new Set();
+      if (pending.length>1) for (const c of pending) {
+        c.initialVy=c.target.vy;
+        c.initialVx=c.target.vx;
+        c.sourceVx=c.f.vx;
+      }
+      // Um impacto por alvo e por passo. A prioridade segue a coleta acima.
+      // Em acerto do titular, a assistência que ainda está em campo pode
+      // tentar novo contato após a pausa, como já acontece com golpes físicos.
+      // Não prolongar a vida, garantir o segundo dano ou burlar uma defesa.
+      let touched=0,confirmed=0;
+      if(pending.length>1){
+        // Manter o primeiro contato de cada alvo. Uma resposta do titular
+        // tem precedência sobre o próprio apoio, inclusive se o projétil
+        // dele entrou na lista antes do disparo que acionou o Espelho.
+        const first=pending[0],i=pending.findIndex(c=>c.target!==first.target);
+        const second=pending[i];
+        if(second&&mirrorReady(second.target,second.m)){
+          if(mirrorReady(first.target,first.m)){
+            // Dois Espelhos ativos com contatos próprios. Reservar ambas
+            // as defesas antes que uma reação interrompa a outra.
+            pending.splice(i,1);pending.shift();
+            if(!first.projectile)first.f.spent=true;
+            if(!second.projectile)second.f.spent=true;
+            const replies=[mirrorReply(this,first.target),mirrorReply(this,second.target)];
+            touched=3;
+            for(const reply of replies){
+              if(!reply)continue;
+              const victim=this.impact(reply,true);
+              if(victim)confirmed|=1<<victim.side;
+            }
+          }else{
+            pending.splice(i,1);
+            pending.unshift(second);
+          }
+        }
+      }
       for (const contact of pending) {
-        if (touched.has(contact.target.side)) continue;
-        this.impact(contact);
-        touched.add(contact.target.side);
+        const {target,f,m,projectile}=contact,bit=1<<target.side;
+        if (touched&bit) {
+          if ((confirmed&bit) && projectile && (m.id==='assist'||m.id==='alt'||m.id==='link') &&
+              f.life>0 && target.hp && !target.inv) {
+            this.projectiles.push(f);
+            if(monitor)monitor.retained=true;
+          }
+          continue;
+        }
+        const victim=this.impact(contact,false,touched);
+        if(victim===false)continue;
+        touched|=bit;
+        // Espelho vivo consome o ataque em Sael e, se alcançar o rival,
+        // reserva também o alvo da resposta antes de avaliar assistências.
+        if(victim){
+          const hit=1<<victim.side;
+          touched|=hit;
+          if(victim!==target||(!projectile&&this.active(f.side)===f))confirmed|=hit;
+        }
       }
       if(monitor){
         monitor.contacts(this);
@@ -1587,6 +1927,7 @@
       this.combo=[blankCombo(),blankCombo()];
       for (let s=0;s<2;s++) {
         const t=this.teams[s];
+        t.entradaR7=null;
         const replaced=!this.active(s).hp;
         if (replaced) t.active=t.members.findIndex(f=>f.hp>0);
         const f=this.active(s);
@@ -1597,7 +1938,7 @@
         t.queued=t.next=null;
         t.last=history();
         setState(f,'enter',16);
-        if (replaced) this.emit('tag',f,'tag',V.roster[f.id].name);
+        if (replaced) this.emit('tag',f,'tag',V.roster[lutador(f)].name);
       }
     }
     startSuperFreeze(){
@@ -1605,11 +1946,11 @@
       for(let s=0;s<2;s++){
         const team=this.teams[s],q=team.queued;
         if(q?.id!=='titan')continue;
-        const f=this.active(s),m=V.moves[f.id].titan;
+        const f=this.active(s),m=V.moves[lutador(f)].titan;
         if(!m||!f.hp||f.y||f.vy||f.move===m){team.queued=null;continue}
         if(!free.has(f.state)&&!(f.landed&&this.canCancel(f,'super')))continue;
         team.queued=null;
-        if(team.energy<m.cost){this.error(f,'Exige 1 nível');continue}
+        if(team.energy<m.cost){this.error(f,'Exige '+m.cost+' níveis');continue}
         this.addMeter(s,-m.cost);
         if(free.has(f.state))f.dir=this.active(1-s).x>=f.x?1:-1;
         setState(f,'activation');
@@ -1649,6 +1990,12 @@
       if(!this.superFreeze)return;
       const q=this.superFreeze;
       this.superFreeze=null;
+      if(q.prominence){
+        for(let s=0;s<2;s++)if(q.mask&(1<<s)){
+          const a=this.active(s);if(a.ignicao!=null)setState(a,a.hp?'idle':'ko');
+        }
+        return;
+      }
       if(q.solar){
         for(let i=0;i<2;i++)if((q.mask&(1<<i))&&this.active(i).estopim)setState(this.active(i),'idle');
         return;
@@ -1709,16 +2056,67 @@
       this.resolve(q.mask);
       if(!this.practice&&(!this.active(0).hp||!this.active(1).hp))this.results();
     }
+    // A disputa já passou pelo Estopim e pelo Martelo. Dois Endeavors
+    // simultâneos compartilham o mesmo relógio. Cada um paga sua barra uma vez.
+    startProminence(){
+      let mask=0;
+      for(let s=0;s<2;s++){
+        const team=this.teams[s],q=team.queued,a=this.active(s);
+        if(!a.endeavor||q?.id!=='super'||q.variant||team.energy<V.moves[lutador(a)].super.cost)continue;
+        if(free.has(a.state))a.dir=this.active(1-s).x>=a.x?1:-1;
+        if(!this.perform(a,q,this.inputs[s]?.held||{}))continue;
+        team.queued=q.after||null;
+        if(a.move?.tecnica!=='super'||a.t!==0)continue;
+        if(q.classic)team.classicLast={id:q.id,actor:lutador(a),frame:this.frame,front:q.front};
+        mask|=1<<s;
+      }
+      if(!mask)return false;
+      // Respeitar a guarda que entrou junto com a ativação. A leitura
+      // posterior não modifica a posição do oponente durante a parada.
+      for(let s=0;s<2;s++)if(!(mask&(1<<s))){
+        const d=this.active(s),h=this.inputs[s]?.held||{};
+        if(free.has(d.state)&&!d.y&&!d.vy&&Number(!!h.right)-Number(!!h.left)===-d.dir){
+          d.backAge=d.wasBack?d.backAge+1:0;d.wasBack=true;
+          setState(d,h.down?'guardLow':'guard');
+        }
+      }
+      return this.freezeProminence(mask);
+    }
+    freezeProminence(mask){
+      for(let s=0;s<2;s++)if(mask&(1<<s))this.active(s).ignicao=0;
+      this.stop=0;
+      this.superFreeze={prominence:true,mask,age:0,frames:84};
+      if(this.inspector)this.inspector.capture(this,[]);
+      return true;
+    }
+    prominenceStep(q){
+      this.events.length=0;
+      const age=++q.age;
+      for(let s=0;s<2;s++)if(q.mask&(1<<s)){
+        const hero=this.active(s),next=Math.floor(age*hero.move.startup/q.frames);
+        hero.ignicao=age;
+        hero.remaining-=next-hero.t;
+        hero.t=next;
+        if(next===hero.move.startup)hero.phase='active';
+      }
+      if(age<q.frames)return;
+      this.superFreeze=null;
+      this.resolve(q.mask);
+      if(!this.practice&&(!this.active(0).hp||!this.active(1).hp))this.results();
+    }
     step(inputs=emptyInputs) {
+      this.pulsoContato=null;
+      if(this.orbita37&&V.Orbita37.advance(this))return;
       const freeze=this.superFreeze;
       if(freeze){
         // A pausa de ativação não consome o relógio de combate nem o hitstop.
         let valid=this.winner===null&&!this.transition;
         for(let s=0;s<2&&valid;s++){
           const f=this.active(s);
-          valid=f.hp>0 && (!(freeze.mask&(1<<s)) || (freeze.solar?!!f.estopim:f.state==='activation'||!!f.epicentre));
+          valid=f.hp>0 && (!(freeze.mask&(1<<s)) || (freeze.prominence?f.ignicao!=null&&f.move?.tecnica==='super':freeze.solar?!!f.estopim:f.state==='activation'||!!f.epicentre));
         }
         if(!valid)this.cancelSuperFreeze();
+        else if(freeze.prominence)return this.prominenceStep(freeze);
         else if(freeze.solar)return this.solarStep(freeze);
         else return this.titanStep(freeze);
       }
@@ -1738,14 +2136,29 @@
       this.inputs=[inputs[0] || noInput(),external?inputs[1] || noInput():
         (this.stop ? {held:this.inputs[1].held,pressed:{}} : this.opponentInput())];
       for (let s=0;s<2;s++) this.read(s,this.inputs[s]);
-      if (this.stop) { this.stop--; return; }
+      if (this.stop) {
+        this.stop--;
+        if(!this.stop)for(let s=0;s<2;s++){
+          const f=this.active(s),c=f.contatoFisico,q=this.teams[s].queued;
+          // Se já há cancelamento confirmado, a segunda colisão não
+          // ocorrerá. Conserve a pausa original até a saída do golpe.
+          if(c&&c.indice===2&&q&&this.teams[s].energy>=(V.moves[lutador(f)][q.id]?.cost||0)&&this.canCancel(f,q.id)){
+            this.stop=Math.max(this.stop,c.restante);
+            f.contatoFisico=null;
+          }
+        }
+        return;
+      }
       if((this.teams[0].queued?.id==='estopim'||this.teams[1].queued?.id==='estopim')&&this.startSolar())return;
       if((this.teams[0].queued?.id==='titan'||this.teams[1].queued?.id==='titan')&&this.startSuperFreeze())return;
+      if((this.teams[0].queued?.id==='super'&&this.active(0).endeavor||
+          this.teams[1].queued?.id==='super'&&this.active(1).endeavor)&&this.startProminence())return;
       if (Defesa.pulso(this)){
         if(this.inspector)this.inspector.capture(this,[]);
         return;
       }
       if (this.forjaSlow) this.forjaSlow--;
+      let prominenceMask=0;
       for (let s=0;s<2;s++) {
         const t=this.teams[s], combo=this.combo[s];
         if (t.tagCd) t.tagCd--;
@@ -1757,15 +2170,24 @@
           if (this.practice) this.active(1-s).hp=this.active(1-s).maxHp;
           this.combo[s]=blankCombo();
         }
+        // advance() pode liberar um Super enfileirado no último passo da
+        // recuperação. control() já debitou a barra e processou a guarda.
+        const bufferedSuper=t.queued?.id==='super';
         this.control(s);
+        if(bufferedSuper){
+          const f=this.active(s);
+          if(f.endeavor&&f.t===0&&f.move?.tecnica==='super')prominenceMask|=1<<s;
+        }
       }
+      if(prominenceMask){this.freezeProminence(prominenceMask);return}
+      if(this.stop&&this.events.some(e=>e.id===3&&e.type==='super'&&e.move==='super')&&V.Orbita37?.open(this))return;
       this.physics(this.active(0));
       this.physics(this.active(1));
       this.separate();
       // A passada é função do piso realmente percorrido, inclusive na parede.
       for (let side=0;side<2;side++) {
         const f=this.active(side);
-        if (f.convergence && !f.spent && f.phase!=='recovery')
+        if (f.convergence && (!f.spent||f.salva?.hits===1) && f.phase!=='recovery')
           convergenceArea(f,this.active(1-side));
         const stride=f.rupturaRun?'run':f.state==='walk'||f.state==='guard'?'walk':'';
         if (f.strideKind!==stride) f.stride=0;
@@ -1775,11 +2197,14 @@
       }
       this.supportStep();
       this.resolve();
+      if(this.orbita37)V.Orbita37.after(this);
+      this.continuarContato(this.active(0));
+      this.continuarContato(this.active(1));
       if(V.Passos){
         V.Passos.update(this.active(0));
         V.Passos.update(this.active(1));
       }
-      if (!this.practice) this.results();
+      if (!this.practice && this.orbita37?.phase!=='combo') this.results();
     }
   }
   V.Fight=Fight;

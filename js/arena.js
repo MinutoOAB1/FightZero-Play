@@ -101,6 +101,7 @@
       c.strokeStyle=edge?outline:color; c.lineWidth=edge||0.55; c.stroke();
     }
   }
+  const orbit=new Float64Array(36*5);
   function temples(c,cam,stage,time,fx) {
     const project=projection(cam), night=stage===1;
     const hue=night?'#7ff8ff':'#ffa752', tone=night?'#ff62d7':'#ff6943';
@@ -122,12 +123,25 @@
         project(x+ct*59,y+st*9+side*ct*16,z+st*59,out);
       };
       const ring=(front)=>{
+        // Arestas do mesmo material compartilham um único traçado.
+        let count=0;
+        c.beginPath();
         for(let i=0;i<36;i++) {
-          const a=TAU*i/36+phase*0.6, b=a+0.165;
-          if((sin(a)>0)!==front || i%9===8)continue;
-          point(a,ringA);point(b,ringB);
-          line(c,outline,3.3,ringA[0],ringA[1],ringB[0],ringB[1]);
-          c.strokeStyle=i%9<3?tone:hue;c.lineWidth=1.7;c.stroke();
+          const a=TAU*i/36+phase*.6;
+          if((sin(a)>0)!==front||i%9===8)continue;
+          point(a,ringA);point(a+.165,ringB);
+          c.moveTo(ringA[0],ringA[1]);c.lineTo(ringB[0],ringB[1]);
+          orbit[count++]=ringA[0];orbit[count++]=ringA[1];
+          orbit[count++]=ringB[0];orbit[count++]=ringB[1];orbit[count++]=i%9<3?1:0;
+        }
+        c.strokeStyle=outline;c.lineWidth=3.3;c.stroke();
+        c.lineWidth=1.7;
+        for(let band=0;band<2;band++){
+          c.beginPath();
+          for(let k=0;k<count;k+=5)if(orbit[k+4]===band){
+            c.moveTo(orbit[k],orbit[k+1]);c.lineTo(orbit[k+2],orbit[k+3]);
+          }
+          c.strokeStyle=band?tone:hue;c.stroke();
         }
       };
       ring(false);
@@ -192,14 +206,14 @@
   function fragments(c,project,pool,fx,front) {
     for (const p of pool) {
       if((p.z>0)!==front || !fx) continue;
-      const [x,y,s]=project(p.x,p.y,p.z);
+      const [x,y,s]=project(p.x,p.y,p.z,projected);
       const a=clamp((p.life-p.age)/11)*fx;
       c.save(); c.globalAlpha*=a;
       if(p.ground) {
-        const [bx,by]=project(p.x,0,p.z);
+        const [bx,by]=project(p.x,0,p.z,projected);
         oval(c,'#07071a81',bx,by,p.r*s*1.25,p.r*s*0.37);
       } else {
-        const [bx,by]=project(p.x-p.vx*1.8,p.y-p.vy*1.8,p.z-p.vz*1.8);
+        const [bx,by]=project(p.x-p.vx*1.8,p.y-p.vy*1.8,p.z-p.vz*1.8,projected);
         poly(c,p.colors[1]+'aa',x-s*2.5,y-1,bx,by,x+s*2.5,y+1);
       }
       crystal(c,project,p.x,p.y,p.z,p.r,p.h,p.yaw,p.pitch,p.roll,p.colors,p.ground?0.8:0);
@@ -259,6 +273,23 @@
     rect(c,fade(c,0,top,'#07092364','#100e2700','#12133100','#12133122','#05082470'),0,0,WIDTH,top);
     if (highContrast) rect(c,'#09082562',0,0,WIDTH,top);
   }
+  const rails=[];
+  function railing(stage,p,span){
+    if(rails[stage])return rails[stage];
+    const c=surface((span+48)*2,176);
+    c.scale(2,2);c.translate(24,76);
+    c.beginPath();c.moveTo(0,-40);
+    c.quadraticCurveTo(span/2,13,span,-40);
+    c.lineWidth=2.8;c.strokeStyle=p.dark;c.stroke();
+    c.beginPath();c.moveTo(0,-30);
+    c.quadraticCurveTo(span/2,39,span,-30);
+    c.lineWidth=1.7;c.stroke();
+    poly(c,p.dark,-20,5,-10,-23,-10,-57,2,-62,12,-57,12,-13,22,4);
+    rect(c,p.panel,-7,-54,13,29);rect(c,p.line,-7,-54,13,6);rect(c,p.lamp,-6,-53,11,2);
+    line(c,p.rim,1,-10,-57,2,-62,12,-57);
+    glow(c,p.line+'80',0,-51,22,13);
+    return rails[stage]=c.canvas;
+  }
   function backdrop(c,stage,cam,time,fx) {
     const p=stages[stage], night=stage===1;
     const top=cam.y-76*sqrt(cam.z),dx=(1000-cam.x)*(night?0.105:0.072);
@@ -266,14 +297,19 @@
       // Feixes de névoa, cinzas ou chuva em uma camada intermediária.
       c.save(); c.globalAlpha *= fx;
       if (night) {
-        c.strokeStyle='#afdbff5c';
-        for(let i=0;i<125;i++) {
-          const z = 0.3 + noise(20+i)*0.7;
-          const x = mod(noise(i)*1750 + dx*1.5 - time*120*z,1750)-50;
-          const y = mod(noise(1024+i)*800 + time*800*z,800)-100;
+        // Cada gota conserva inclinação e largura individuais.
+        c.fillStyle='#afdbff5c';c.beginPath();
+        const gotas=V.Eclipse?.speed?.tier>=3?82:125;
+        for(let i=0;i<gotas;i++) {
+          const z=.3+noise(20+i)*.7;
+          const x=mod(noise(i)*1750+dx*1.5-time*120*z,1750)-50;
+          const y=mod(noise(1024+i)*800+time*800*z,800)-100;
           if(x< -8||x>WIDTH+8||y< -32)continue;
-          c.beginPath();c.moveTo(x,y);c.lineTo(x-4*z,y+27*z);c.lineWidth=1.2*z;c.stroke();
+          const dx2=.59352*z,dy2=.08793*z,x2=x-4*z,y2=y+27*z;
+          c.moveTo(x-dx2,y-dy2);c.lineTo(x+dx2,y+dy2);
+          c.lineTo(x2+dx2,y2+dy2);c.lineTo(x2-dx2,y2-dy2);c.closePath();
         }
+        c.fill();
       } else {
         const sun = 800 + dx;
         for(let i=0;i<4;i++) {
@@ -292,19 +328,7 @@
     for (let j=-5;j<=4;j++) {
       const x = j*span + start;
       if((x+span)*k < -820 || (x-30)*k > 820)continue;
-      c.beginPath(); c.moveTo(x,-40);
-      c.quadraticCurveTo(x+span/2,13,x+span,-40);
-      c.lineWidth=2.8; c.strokeStyle = p.dark; c.stroke();
-      c.beginPath(); c.moveTo(x,-30);
-      c.quadraticCurveTo(x+span/2,39,x+span,-30);
-      c.lineWidth=1.7; c.stroke();
-      if((x+30)*k < -820)continue;
-      poly(c,p.dark,x-20,5,x-10,-23,x-10,-57,x+2,-62,x+12,-57,x+12,-13,x+22,4);
-      rect(c,p.panel,x-7,-54,13,29);
-      rect(c,p.line,x-7,-54,13,6);
-      rect(c,p.lamp,x-6,-53,11,2);
-      line(c,p.rim,1,x-10,-57,x+2,-62,x+12,-57);
-      glow(c,p.line+'80',x,-51,22,13);
+      c.drawImage(railing(stage,p,span),x-24,-76,span+48,88);
     }
     rect(c,p.dark,-1200,-7,2400,10); rect(c,p.rim,-1200,-7,2400,2);
     c.restore();
@@ -320,6 +344,49 @@
     line(c,p.rim,2,0,-136,0,-34,14,-28);
     for(let i=0;i<4;i++) poly(c,p.mid,-48+i*11,-24,-40+i*11,-24,-50+i*11,-2,-58+i*11,-2);
     glow(c,p.line+'66',-24,-94,24,95);
+    c.restore();
+  }
+  // Uma placa de 300 unidades repetida na perspectiva do chão. A escala e
+  // a cisalha abaixo reproduzem X(x,y) inclusive nos extremos da câmera.
+  const piso=new Map();
+  function painel(p){
+    if(piso.has(p))return piso.get(p);
+    const c=surface(1600,960);
+    c.scale(2,2);c.translate(400,80);
+    const bloco=(color,x1,x2,a,b)=>{
+      const s=1+a/270,t=1+b/270,u=x1-150,v=x2-150;
+      poly(c,color,u*s,a,v*s,a,v*t,b,u*t,b);
+    };
+    bloco('#d8f2ff22',-1,2,-76,396);
+    bloco('#080e26ba',-4,-1,-76,396);
+    bloco('#080d2725',8,11,-76,396);
+    bloco('#121b394d',15,41,-76,-44);
+    bloco('#f0dff521',23,28,-76,-44);
+    bloco(p.ink,60,246,-64,-59);
+    bloco(p.line,66,241,-63,-61);
+    bloco(p.lamp,75,232,-62,-61);
+    for(let j=0;j<6;j++)bloco('#0a102877',30+j*8,34+j*8,60,76);
+    bloco('#f6effb33',218,260,63,64.5);
+    bloco(p.panel,4,296,107,396);
+    bloco(p.ink,40,260,117,396);
+    bloco(p.line,20,130,94,96.5);
+    bloco(p.lamp,23,120,94,95);
+    bloco(p.ink,154,284,88,104);
+    for(let j=0;j<9;j++){
+      const x=11+j*13,a=1+90/270,b=1+102/270;
+      poly(c,p.mid,x*a,90,(x+6)*a,90,x*b,102,(x-6)*b,102);
+    }
+    // O encaixe de 87 a 106 cobre as juntas da placa superior.
+    c.clearRect(-400,87,800,1);
+    piso.set(p,c.canvas);
+    return c.canvas;
+  }
+  function ladrilho(c,tex,z,offset,y,h){
+    c.save();c.transform(z,0,offset/270,1,offset,0);
+    // O vértice mais distante está a 154 unidades do eixo antes da
+    // projeção. Descartar só as margens transparentes, com folga para AA.
+    const r=min(400,Math.ceil(154*(1+(y+h)/270))+4);
+    c.drawImage(tex,(400-r)*2,(y+80)*2,4*r,h*2,-r,y,2*r,h);
     c.restore();
   }
   function deck(c, stage, cam) {
@@ -346,23 +413,12 @@
     const step = 300;
     const first = floor((cam.x - 1260/cam.z - 1000)/step);
     const last = first + Math.ceil(2520/cam.z/step) + 1;
-    for (let i=first; i<=last; i++) {
-      const x = i*step+1000;
-      if(outside(x-4,x+step,min(top,end)))continue;
-      if(i%2) quad('#181c381d', x, x+step, top, end);
-      quad('#d8f2ff22',x-1,x+2,top,end);
-      quad('#080e26ba',x-4,x-1,top,end);
-      quad('#080d2725',x+8,x+11,top,end);
-      quad('#121b394d',x+15,x+41,top,-44);
-      quad('#f0dff521',x+23,x+28,top,-44);
-      quad(p.ink,x+60,x+246,-64,-59);
-      quad(p.line,x+66,x+241,-63,-61);
-      quad(p.lamp,x+75,x+232,-62,-61);
-      for(let j=0;j<6;j++) {
-        const t = x+30+j*8;
-        quad('#0a102877',t,t+4,60,76);
-      }
-      quad('#f6effb33',x+218,x+260,63,64.5);
+    const tex=painel(p),below=min(end,396);
+    for(let i=first;i<=last;i++){
+      const x=i*step+1000;
+      if(outside(x-4,x+step,top))continue;
+      if(i%2)quad('#181c381d',x,x+step,top,end);
+      ladrilho(c,tex,cam.z,X(x+150,0),top,87-top);
       for (const h of [-29,42]) {
         oval(c,'#09122bb0',X(x+14,h),h,3*cam.z,1.2);
         oval(c,'#e8f2ff33',X(x+14,h),h+1.5,3*cam.z,0.7);
@@ -387,18 +443,9 @@
     rect(c,p.ink,-810,87,1620,19);
     rect(c,p.mid,-810,88,1620,4);
     rect(c,p.edge,-810,99,1620,5);
-    for(let i=first;i<=last;i++) {
-      const x = i*step+1000;
-      if(outside(x,x+step,min(88,end)))continue;
-      quad(p.panel,x+4,x+step-4,107,end);
-      quad(p.ink,x+40,x+step-40,117,end);
-      quad(p.line,x+20,x+130,94,96.5);
-      quad(p.lamp,x+23,x+120,94,95);
-      quad(p.ink,x+154,x+284,88,104);
-      for(let j=0;j<9;j++) {
-        const a=x+161+j*13;
-        poly(c,p.mid,X(a,90),90,X(a+6,90),90,X(a,102),102,X(a-6,102),102);
-      }
+    if(below>87)for(let i=first;i<=last;i++){
+      const x=i*step+1000;
+      if(!outside(x-4,x+step,87))ladrilho(c,tex,cam.z,X(x+150,0),87,below-87);
     }
     rect(c,fade(c,80,end,'#03071c00','#02051add'),-810,80,1620,end-80);
     c.restore();
@@ -407,19 +454,30 @@
       if(x>-120 && x<1720) marker(c,x,cam.y-70*k,k,dir,p);
     }
   }
+  const faixasReflexo=[[0,-70],[390,-420,0]].map((centros,noite)=>
+    centros.map((centro,faixa)=>{
+      const linhas=[];
+      for(let i=faixa;i<86;i+=centros.length){
+        const w=4+noise(90+i)*80;
+        linhas.push({i,w,x:centro+(noise(11+i)-.5)*(noite?350:510)-w*.5,
+          y:-68+noise(200+i)**1.7*125,h:.6+noise(600+i)*1.5});
+      }
+      return linhas;
+    }));
   function ripples(c,stage,cam,time,fx) {
     if(!fx)return;
     const night=stage===1,dx=(1000-cam.x)*0.2;
-    const centers=night?[390,-420,0]:[0,-70];
+    const leve=V.Eclipse?.speed?.tier>=3;
     const flareColor=night?['#6cfbff2d','#f18cff3d','#a4b5ff38']:['#ffdfa62d','#ffac8c2a'];
     c.save();c.translate(800,cam.y);c.scale(1,sqrt(cam.z));c.globalAlpha*=fx;
-    for(let i=0;i<86;i++) {
-      const bank=i%centers.length;
-      const ratio=noise(200+i),w=4+noise(90+i)*80;
-      const x=dx+centers[bank]+(noise(11+i)-.5)*(night?350:510)-w*.5;
-      rect(c,flareColor[bank],x,-68+ratio**1.7*125+sin(i+time*2)*1.8,w,0.6+noise(600+i)*1.5);
+    for(const [bank,linhas] of faixasReflexo[+night].entries()){
+      c.fillStyle=flareColor[bank];
+      for(const l of linhas){
+        if(leve&&l.i>=55)break;
+        c.fillRect(dx+l.x,l.y+sin(l.i+time*2)*1.8,l.w,l.h);
+      }
     }
-    if(night)for(let i=0;i<19;i++) {
+    if(night)for(let i=0;i<(leve?11:19);i++) {
       const cycle=mod(time*1.5+noise(i),1);
       c.save();c.globalAlpha*=(1-cycle)*0.4;
       oval(c,'#abe0ff',noise(i+21)*1600-800,-60+noise(98+i)*208,cycle*27,cycle*5,1.4);
@@ -430,12 +488,56 @@
   // Reutiliza só a parte imóvel do cenário em enquadramentos estáveis.
   // Quando a câmera se move, volta a desenhar diretamente na tela.
   class WorldLayer {
+    present(c,arena,cam,fx,time,contrast,fight,sol){
+      // Em carga alta o fundo pode ficar por mais um passo quando o
+      // enquadramento está parado. O piso deve continuar preso aos pés.
+      const seal=fight.superFreeze?.prominence?fight.superFreeze:arena.fundo30;
+      // A foto não contém lutadores, faíscas ou HUD. Uma nova projeção
+      // ou mudança de contraste invalida a foto no mesmo passo.
+      if(seal&&seal.age>=12&&!sol&&!fight.inspector){
+        const w=c.canvas.width,h=c.canvas.height,s=this.snapshot;
+        if(!s||s.seal!==seal||s.w!==w||s.h!==h||s.contrast!==contrast||s.fx!==fx||s.x!==cam.x||s.y!==cam.y||s.z!==cam.z){
+          const b=s&&s.w===w&&s.h===h?s.b:surface(w,h);
+          b.setTransform(w/1600,0,0,h/900,0,0);b.clearRect(0,0,1600,900);
+          this.draw(b,arena,cam,fx,time,contrast);
+          this.snapshot={seal,b,w,h,x:cam.x,y:cam.y,z:cam.z,contrast,fx};
+        }
+        c.drawImage(this.snapshot.b.canvas,0,0,1600,900);return;
+      }
+      // A superfície pertence ao palco. Liberar o selo evita reter
+      // o lutador e impede que uma nova pausa herde o quadro anterior.
+      if(this.snapshot)this.snapshot.seal=null;
+      const last=this.prevView;
+      this.prevView={x:cam.x,y:cam.y,z:cam.z};
+      const delta=time-this.previousTime;
+      this.previousTime=time;
+      const stable=q=>q&&Math.abs(q.x-cam.x)*cam.z<.45&&Math.abs(q.y-cam.y)<.45&&Math.abs(q.z-cam.z)<.00055;
+      if(!V.recursos?.otimizar||V.Eclipse?.speed.tier<3||delta>1.9/60||!stable(last)||sol||!fx||
+        fight.inspector||fight.superFreeze||fight.grip||fight.stop||arena.ambiente?.reduzido()){
+        this.valid=false;
+        return this.draw(c,arena,cam,fx,time,contrast);
+      }
+      const w=c.canvas.width,h=c.canvas.height;
+      if(this.low?.canvas.width!==w||this.low.canvas.height!==h){
+        this.low=surface(w,h);this.low.setTransform(w/1600,0,0,h/900,0,0);this.valid=false;
+      }
+      if(!this.valid||!stable(this.painted)||this.fx!==fx||this.contrast!==contrast||
+          time<this.lastTime||time-this.lastTime>1.9/60){
+        this.low.clearRect(0,0,1600,900);
+        this.draw(this.low,arena,cam,fx,time,contrast);
+        this.lastTime=time;this.valid=true;this.painted=this.prevView;this.fx=fx;this.contrast=contrast;
+      }
+      c.drawImage(this.low.canvas,0,0,1600,900);
+    }
     draw(c,arena,cam,fx,time,contrast) {
       const {stage,bg}=arena;
       if(arena.ambiente?.draw(c,cam,fx,time,contrast))return;
       const key=[Math.round(cam.x*4),Math.round(cam.y*4),Math.round(cam.z*2000),
         contrast,bg?.naturalWidth].join(',');
-      if(key===this.previous) {
+      // Não reconstruir céu e piso durante desacelerações curtas de câmera.
+      this.still=key===this.previous?(this.still||0)+1:1;
+      const cached=(arena.prepararPalco||key===this.ready||this.still>=(stage===1?4:2))&&c!==this.low;
+      if(cached) {
         if(key!==this.ready) {
           this.sky||=surface(1600,720);
           this.floor||=surface(1600,540);
@@ -447,17 +549,36 @@
           this.ready=key;
         }
         c.drawImage(this.sky.canvas,0,0);
-        backdrop(c,stage,cam,time,fx);
-        c.drawImage(this.floor.canvas,0,360);
-      } else {
-        scenery(c,stage,bg,cam,contrast);
-        backdrop(c,stage,cam,time,fx);
-        deck(c,stage,cam);
-      }
+      } else scenery(c,stage,bg,cam,contrast);
+      // O recorte móvel pertence ao horizonte, entre a pintura e as grades.
+      if(bg?.naturalWidth&&fx)V.AmbienteVivo?.horizonte(c,arena.ambiente,cam,fx,contrast);
+      backdrop(c,stage,cam,time,fx);
+      if(cached)c.drawImage(this.floor.canvas,0,360);
+      else deck(c,stage,cam);
       this.previous=key;
       ripples(c,stage,cam,time,fx);
+      if(stage===1&&fx)V.AmbienteVivo?.reflexo(c,arena.ambiente,cam,fx,contrast);
       arena.ambiente?.props(c,cam,fx,time,contrast);
     }
+  }
+  // Pétalas e brasas conservam a rotação e a oscilação a cada passo.
+  // Somente o desenho interno é compartilhado pelas partículas.
+  const flecks=[];
+  function fleck(id){
+    if(flecks[id])return flecks[id];
+    const c=surface(64,48);
+    c.translate(32,24);c.scale(4,4);
+    if(id){
+      c.beginPath();c.moveTo(-6,1);
+      c.bezierCurveTo(-4,-4,4,-6,8,-2);
+      c.bezierCurveTo(6,0,1,5,-6,1);
+      c.fillStyle=id===1?'#ff88bf':'#ffc2e9';c.fill();
+      line(c,'#ffe4f5',1.2,-5,0,0,-1,6,-2);
+    }else{
+      poly(c,'#ff9e41',-6,0,0,-1,4,-1,2,2,-2,1);
+      poly(c,'#fff3a5',-1,0,3,-.6,2,1.5,0,1);
+    }
+    return flecks[id]=c.canvas;
   }
   function drift(c,stage,cam,time,fx,front) {
     if (!fx) return;
@@ -473,17 +594,8 @@
       if(x< -28||x>WIDTH+28||y< -28||y>HEIGHT+28)continue;
       c.save(); c.translate(x,y); c.scale(z,z); c.rotate(n+t*(night ? 1.7 : -0.5));
       c.globalAlpha *= front ? 0.59 : 0.72;
-      if(night) {
-        c.scale(1,0.26+abs(sin(t+n))*0.74);
-        c.beginPath(); c.moveTo(-6,1);
-        c.bezierCurveTo(-4,-4,4,-6,8,-2);
-        c.bezierCurveTo(6,0,1,5,-6,1);
-        c.fillStyle = i%3 ? '#ff88bf' : '#ffc2e9'; c.fill();
-        line(c,'#ffe4f5',1.2,-5,0,0,-1,6,-2);
-      } else {
-        poly(c,'#ff9e41',-6,0,0,-1,4,-1,2,2,-2,1);
-        poly(c,'#fff3a5',-1,0,3,-0.6,2,1.5,0,1);
-      }
+      if(night)c.scale(1,.26+abs(sin(t+n))*.74);
+      c.drawImage(fleck(night?(i%3?1:2):0),-8,-6,16,12);
       c.restore();
     }
     c.restore();
@@ -561,7 +673,7 @@
     const r = p.r || 31;
     c.save(); c.translate(p.x,-p.y); c.scale(p.dir||1,1);
     if(p.kind==='trap') {
-      const armed = !(p.delay>0);
+      const armed = !(p.delay>0||p.arming);
       const rot = time*(armed ? 2.8 : 1.2);
       glow(c,col+(armed?'96':'51'),0,0,1.55*r);
       oval(c,col,0,p.y-2,r+9,9,3);
@@ -648,7 +760,7 @@
     const age=clamp((t+1)/(f.move.active+5)),burst=1-(1-age)**3;
     const launch=clamp((t+2)/4), spin=time*(sun?2.1:-4.6);
     const r=48+load*65+burst*(sun?97:79);
-    const x=mix(6,min(154,range*.66),launch);
+    const x=V.Cartum?.emissao?.local(f)?.x??mix(6,min(154,range*.66),launch);
     c.save();c.translate(x,y);
     c.globalAlpha*=fx*(.34+load*.66)*(.57+.31*flash);
     if(sun) {
@@ -701,7 +813,7 @@
     glow(c,col+'85',35+reach/2,0,reach*0.67,119);
     if(id===0) {
       // A combustão começa no punho, deixando a cabeça e o tronco à vista.
-      const start=110,tip=reach+27,span=tip-start;
+      const start=V.Cartum?.emissao?.local(f)?.x??110,tip=reach+27,span=tip-start;
       const wave=sin(time*29)*7;
       glow(c,'#ff5818cc',start+span*.6,0,span*.84,77);
       for(const dir of [-1,1]) {
@@ -787,6 +899,8 @@
     c.restore();
   }
   function skillAura(c,f,time,fx,front,flash=0,tick=0) {
+    if(f.endeavor)return;
+    if(V.Cartum?.somenteMembro?.(f))return;
     if(f.grip||f.move?.id==='grab'||f.estopim||f.lancamento)return;
     if(f.move?.id==='titan'){
       if(front)V.Tita.effect(c,f,fx);
@@ -805,7 +919,8 @@
     const basic=['light','medium','heavy','low','throw'].includes(m.id);
     const t=f.t-m.startup;
     const guided=m.id==='super'&&featured(f.id)&&V.prefs.style===0&&!m.air;
-    const y = guided?-contactHeight(f.id):m.level==='low' ? -43 : m.air ? -96 : -126;
+    const mao=big&&f.id===0?V.Cartum?.emissao?.local(f):null;
+    const y = mao?mao.y:guided?-contactHeight(f.id):m.level==='low' ? -43 : m.air ? -96 : -126;
     const active = t >= -1 && t <= m.active+5;
     const a = clamp(1-(t-m.active)/6);
     const range=max(60,m.range-40);
@@ -1392,6 +1507,8 @@
     event.extensao=true;
   }
   function pincelIntegral(f,d){
+    if(f.endeavor)return;
+    if(V.Cartum?.somenteMembro?.(f))return;
     if(f.move?.id==='titan'||f.estopim||f.lancamento)return;
     if(f.id&&V.prefs.style===0&&V.Corpo?.pose(f))return V.AscensaoK.trace(f,abs(f.x-d.x));
     if(!f.id)return pincelKairo(f,d);
@@ -1867,7 +1984,38 @@
     c.restore();
   }
 
+  function acento19(c,e,fx,flash){
+    if(!fx||!flash||!e.move||e.id!==0&&e.id!==3||V.movimentoReduzido())return;
+    const guarda=blocks.has(e.type);
+    if(!guarda&&(!impacts.has(e.type)||!e.damage))return;
+    const q=e.age|0, stop=e.stop||5, peso=guarda?0:stop>=9?3:stop>=5?2:1;
+    const fim=Math.min(stop+1,5+2*peso);
+    if(q>=fim)return;
+    const cor=guarda?'#93eaff':e.id===3?'#dfff64':'#ff9c2f';
+    const tinta=guarda?'#23385b':e.id===3?'#203237':'#61182a';
+    const n=5+peso*2, r=11+6*peso, avanco=q/(fim-1);
+    c.save();c.translate(e.x,-e.y);c.scale(e.dir||1,1);
+    c.globalAlpha*=Math.min(1,fx*flash*1.45)*(1-avanco*avanco);
+    c.rotate((e.seed%12||0)*.052);
+    // Contraste de dois quadros, fragmentos quebrados e saída curta.
+    // O contorno continua atrás do brilho, sem véu sobre o resto da arena.
+    for(let i=0;i<n;i++){
+      c.save();c.rotate(i*6.283185/n+.21*Math.sin(i*5.4));
+      const a=.57+.58*(.5+.5*Math.cos(3.78*i+.19*e.seed)),d=q<2?0:r*(.45+1.68*avanco)*a;
+      const b=d+r*a*(q<2?1.65:1.08-avanco*.84),w=(1-avanco*.84)*(3+peso);
+      c.beginPath();c.moveTo(d,-w*.38);c.lineTo(d+(b-d)*.33,-w);
+      c.lineTo(b,0);c.lineTo(d,w*.6);c.closePath();
+      c.lineWidth=q<2?2.3:1.3;c.strokeStyle=tinta;c.stroke();
+      c.fillStyle=i%3===0||q===0?'#fff9da':cor;c.fill();c.restore();
+    }
+    if(q<2){
+      c.fillStyle='#fffde5';c.beginPath();c.moveTo(-r*.65,0);c.lineTo(0,-r*.35);
+      c.lineTo(r*.57,0);c.lineTo(0,r*.36);c.fill();
+    }
+    c.restore();
+  }
   function transient(c,e,fx,flash,front) {
+    if(V.Chama29?.impactOf(e)&&!blocks.has(e.type))return V.Chama29.burst(c,e,fx,flash,front);
     if(['reversal','burst','airTech','guardBreak'].includes(e.type))return V.Auge.defenseFx(c,e,fx,flash,front);
     if(e.type==='team')return;
     if(e.move==='team'&&e.damage>0&&impacts.has(e.type))return V.Convergencia.impact(c,e,fx,front,flash);
@@ -1960,7 +2108,7 @@
     for(const e of events) {
       if(!impacts.has(e.type)&&!blocks.has(e.type)&&!dramatic(e)&&e.type!=='special')continue;
       const intensity=dramatic(e)?1.24:explosive(e)?1:e.type==='special'?0.72:0.52;
-      const col=blocks.has(e.type)?(e.type==='block'?'#5bdeff':'#7bffcd'):tint(e.id);
+      const col=blocks.has(e.type)?(e.type==='block'?'#5bdeff':'#7bffcd'):e.endeavor?'#ff6816':tint(e.id);
       list.push({x:e.x,y:e.y,col,owner:e.id,asc:contatoForja(e),power:intensity*(1-e.age/e.life)**1.6});
     }
     for(const f of actors) {
@@ -1970,6 +2118,7 @@
       if(!big && !['rush','skill','special'].includes(m.id))continue;
       const phase=f.t-m.startup, strength=1-clamp((phase-m.active)/10);
       if(strength<=0)continue;
+      if(f.endeavor){list.push({x:f.x+f.dir*110,y:f.y+151,col:'#ff6b17',power:strength*(big?1.1:.72),asc:true,owner:0});continue}
       if(P.aplica(f)){list.push({...P.light(f,strength),asc:true,owner:f.id});continue;}
       const custom=featured(f.id)&&m.id==='super';
       const w=custom?mix(12,145,clamp((phase+2)/4)):phase<0?39:min(m.range*0.52,282);
@@ -2080,10 +2229,10 @@
   // Uma superfície por vaga. A mesma pose alimenta a luz e o smear do movimento.
   const spriteBox=[-300,-355,600,435];
   class FighterLayer {
-    prepare(f,other,time,tick,fx,light,flash,opening) {
+    prepare(f,other,time,tick,fx,light,flash,opening,medir=false) {
       if(this.fluxo)this.fluxo.power=0;
       this.options ||= {};
-      this.options.mirrorSkin=f.side===1&&f.id===other.id;
+      this.options.mirrorSkin=f.side===1&&f.id===other.id&&!!f.endeavor===!!other.endeavor;
       this.options.separation=abs(f.x-other.x);
       // Na carga, o recorte azul está pronto no atlas. O desenho direto
       // evita reamostrar a pose na camada de 1,8× antes do close da câmera.
@@ -2092,7 +2241,10 @@
         this.active=false;
         return;
       }
-      const pulse=fx*flash*(V.Tempera?.flash(f)||0);
+      const energy=fx*flash*(V.Tempera?.flash(f)||0);
+      // Comprimir só o pico da luz sobre a vítima. A mesma intensidade
+      // alimenta a mistura do Pixi e a alternativa Canvas, sem clarear o fundo.
+      const pulse=energy<=.22?energy:.22+(energy-.22)*.42;
       const flow=V.Fluxo?.preparar(this,f,fx);
       this.active=true;
       const compact=V.Eclipse?.bodies&&V.prefs.adaptive;
@@ -2100,7 +2252,7 @@
       const k=b.canvas.width/600;
       // Sem reflexos duplicados, a maioria das poses usa só o atlas no Pixi.
       // As técnicas compostas ainda podem pedir a superfície completa.
-      const direct=V.Eclipse?.bodies&&!f.epicentre&&!other.epicentre&&
+      const direct=!medir&&V.Eclipse?.bodies&&!f.epicentre&&!other.epicentre&&
         !opening&&!unconfirmed(other)&&other.move?.id!=='sol'&&!f.estopim&&!other.estopim&&
         (!flow||this.fluxo.compact);
       if(!direct)b.clearRect(0,0,b.canvas.width,b.canvas.height);
@@ -2175,7 +2327,7 @@
       oval(c,'#ead4ff',3,-111,95,129,2.8);
     }
     if(layer?.active) layer.draw(c,f,light,fx,flash);
-    else V.drawFighter(c,f,time,{mirrorSkin:f.side===1 && f.id===other.id,separation:abs(f.x-other.x)});
+    else V.drawFighter(c,f,time,{mirrorSkin:f.side===1 && f.id===other.id&&!!f.endeavor===!!other.endeavor,separation:abs(f.x-other.x)});
     if (assist) {
       const col=f.side===0?'#ff9175':'#87e4ff';
       poly(c,outline,-19,-270,19,-270,0,-251);
@@ -2186,6 +2338,8 @@
   const lives={burst:21,guardBreak:23,airTech:14,reversal:16,step:18,wallBounce:19,groundBounce:21,hit:12,block:13,perfect:19,counter:16,punish:16,parry:18,evade:13,
     super:26,team:32,special:14,assist:15,tag:19,ko:25,dust:13};
   function positions(fight) {
+    if(fight.orbitaDraw)return fight.orbitaDraw.cast;
+    const chegada=V.Cartum?.entrar(fight);if(chegada)return chegada;
     const a=fight.active(0), b=fight.active(1);
     // Abertura das pernas e ponto de contato seguem a mesma correção
     // visual. As distâncias de jogo permanecem no sistema de colisões.
@@ -2193,8 +2347,12 @@
     const stanceGap=(a.id===2||b.id===2)?220:204;
     const spread=max(0,stanceGap-abs(a.x-b.x))*.43*clamp(1-abs(a.y-b.y)/165);
     if(!spread)return [a,b];
+    // A base não pode sair do palco ao receber um golpe no canto. O lado
+    // livre absorve a abertura restante. Preserva o espaço entre desenhos.
     const offset=a.x<b.x?-spread:spread;
-    return [{...a,x:a.x+offset},{...b,x:b.x-offset}];
+    const left=min(a.x+offset,b.x-offset),right=max(a.x+offset,b.x-offset);
+    const move=max(0,V.rules.margin-left)-max(0,right-(V.rules.width-V.rules.margin));
+    return [{...a,x:a.x+offset+move},{...b,x:b.x-offset+move}];
   }
   // Mantém a ordem dos efeitos vivos sem alocar três listas por passo.
   const advanceAge=e=>++e.age<e.life;
@@ -2223,6 +2381,7 @@
       this.lens=null;
       this.stageLayer=new WorldLayer();
       this.ambiente=V.Paisagens?.create(this.stage);
+      this.esteira=V.Esteira36?new V.Esteira36():null;
     }
     // Apenas o desfecho da última barra de vida do combate.
     ritmoFinal(){
@@ -2242,6 +2401,8 @@
       this.tick++;
       V.Eclipse?.contact(this,fight);
       this.ambiente?.advance();
+      V.Tecidos?.step(this,fight);
+      this.esteira?.atualizar(fight);
       this.shake *= 0.74;
       advanceEffects(this.events,advanceAge);
       advanceEffects(this.pieces,integrate);
@@ -2249,6 +2410,11 @@
       advanceEffects(this.scars,advanceAge);
       const actors=positions(fight);
       for (const e of fight.events) {
+        if(!e.toque)V.LuzR2?.capture(this,e);
+        if(e.type==='freioR2'||e.type==='escolaR2'){
+          this.avisosR2??=[null,null];
+          this.avisosR2[e.side]={text:e.text+(e.custo?'  −1':''),ate:this.tick+33};
+        }
         if(e.type==='crush')this.shake=max(this.shake,9);
         if(e.move==='estopim'&&impacts.has(e.type)){this.ambiente?.impact(e);continue}
         if(e.type==='clash'&&e.move==='sol')this.ambiente?.impact(e);
@@ -2307,7 +2473,9 @@
           event.x=actors[target].x;
           event.y=contactHeight(e.id);
         }
-        if(contatoForja(e))V.AscensaoK?.align(event,f,actors[target]);
+        const ajustado=f.endeavor&&struck?V.Cartum?.Convidado28?.alinhar(event,f,actors[target]):e.toque&&V.ContatoVisual?.alinhar(event,f,actors[target]);
+        if(!ajustado&&contatoForja(e))V.AscensaoK?.align(event,f,actors[target]);
+        if(e.toque)V.LuzR2?.capture(this,event);
         this.events.push(event);
         this.ambiente?.impact(event);
         if(impacts.has(e.type)) {
@@ -2331,11 +2499,14 @@
         }
         if ((landing&&!primeiroQuique(fight,fight.active(i))) || !fight.stop && f.t===1 && ['dash','jump'].includes(f.state)) {
           this.events.push({x:f.x,y:0,dir:f.vx?Math.sign(f.vx):f.dir,
+            pouso:landing,passo:f.state==='dash',peso:landing?Math.min(1,Math.abs(this.ultimoVY?.[i]||0)/20):0,
             id:f.id,age:0,life:lives.dust,type:'dust'});
         }
+        (this.ultimoVY??=[0,0])[i]=f.vy;
       }
       if (this.events.length>32) this.events.splice(0,this.events.length-32);
       this.follow(fight);
+      V.CameraR2?.update(this,fight);
     }
     follow(fight) {
       const a=fight.active(0), b=fight.active(1);
@@ -2348,7 +2519,8 @@
       const air=max(0,a.y,b.y);
       const cine=this.events.find(e=>e.type==='ko') || this.events.find(dramatic) ||
         this.events.find(e=>impacts.has(e.type)&&explosive(e));
-      const intensity=cine&&this.cinema!==false?this.motion*clamp((1-cine.age/cine.life)*1.33):0;
+      const reduzido=this.ambiente?.reduzido();
+      const intensity=cine&&this.cinema!==false&&!reduzido?this.motion*clamp((1-cine.age/cine.life)*1.33):0;
       const punch=intensity*(cine?.type==='ko'?0.48:cine&&dramatic(cine)?0.35:0.17);
       // Uma pequena antecipação baseada na velocidade atual evita trancos
       // quando a cabeça de quem salta se aproxima do placar.
@@ -2356,13 +2528,26 @@
       const top = fight.practice ? 233 : 176;
       // Antecipação curta na direção da dupla. Em uma arrancada a câmera
       // abre espaço antes do cruzamento e respeita os limites de visibilidade.
-      const livre=this.cinema&&!this.ambiente?.reduzido()&&!fight.stop&&!fight.transition;
+      const livre=this.cinema&&!reduzido&&!fight.stop&&!fight.transition;
       const ritmo=livre?this.motion:0;
-      const lead=clamp((a.vx+b.vx)*1.38,-24,24)*ritmo;
+      const grip=fight.grip;
+      const launch=air>36&&(a.recoil||b.recoil);
+      const fator=launch?2.05:grip?.55:1.38;
+      const lead=clamp((a.vx+b.vx)*fator,-28,28)*ritmo;
+      let abertura=0;
+      if(livre&&fight.projectiles?.length>1){
+        for(const p of fight.projectiles)if(p.kind==='shot'&&p.x>left&&p.x<right){
+          for(const q of fight.projectiles)if(q.kind==='shot'&&p.side!==q.side&&q.dir===-p.dir&&
+            (q.x-p.x)*p.dir>0&&abs(q.y-p.y)<p.r+q.r){
+            abertura=max(abertura,.092*clamp(1-abs(q.x-p.x)/520));
+          }
+        }
+      }
       const drive=clamp((abs(a.vx-b.vx)-7)/18)*ritmo;
       const pulso=this.ambiente?.heat??0;
       const targetY=722 + clamp(projected/240)*39+9*intensity;
-      const targetScale = min(1.61+punch-drive*.074+pulso*.045*ritmo - clamp((gap-195)/730)*0.37,
+      const targetScale = min(1.61+punch-drive*.074+pulso*.045*ritmo - clamp((gap-195)/730)*0.37
+        +ritmo*((grip?.034:0)-(launch?.036:0)-abertura),
         1200/max(1,gap),(targetY-top-18)/(projected+268));
       const previous = this.camera;
       const z = previous ? min(
@@ -2378,6 +2563,7 @@
       V.Sol?.follow(this,fight);
     }
     draw(c,fight,time,opts={}) {
+      if(fight.orbita37&&V.Vendaval37)fight=V.Vendaval37.actors(fight);
       this.motion=clamp(opts.shake??1);
       this.cinema=opts.cinema!==false;
       if(!this.camera) this.follow(fight);
@@ -2398,39 +2584,53 @@
       if(!acento && ultimo && this.tick-ultimo.born<23 && fight.winner===ultimo.side && !supers && this.cinema)
         acento={...ultimo,age:this.tick-ultimo.born};
       const rubro=!supers && contatoIntegral(acento);
-      const kick=this.shake*this.motion*(rubro?0:acento?.32:1);
+      const kick=this.shake*this.motion*(rubro||this.ambiente?.reduzido()?0:acento?.32:1);
   
       const base=cameraForja(this.camera,acento,fight,this.motion,this.cinema);
       const actors=positions(fight);
       const sol=this.solView&&V.Sol.plan(this,fight,base,actors,fx,flash);
       const view=V.Epicentro.camera(fight,V.EclipseArena?.camera(this,sol?sol.cam:base)??(sol?sol.cam:base),this.motion,this.cinema);
-      const cam=V.Estopim?.camera(fight,view,this.motion,this.cinema)??view,project=projection(cam);
+      const pres=V.Estopim?.camera(fight,view,this.motion,this.cinema)??view;
+      let scene=V.CameraR2?.frame(this,fight,pres)??pres;
+      if(fight.orbitaDraw)scene=V.Vendaval37.lens(fight,scene);
+      const cam=V.Chama29?.camera(scene,this,fight)??scene,project=projection(cam);
+      this.r2View=cam;
       if(rubro&&this.cinema&&acento.rupturaKO)poseFinalIntegral(actors,acento);
       const [a,b]=actors;
       const cine=this.events.find(e=>e.type==='ko') || this.events.find(dramatic);
       const shock=this.events.find(e=>e.type==='ko'||e.type==='perfect') ||
         this.events.find(e=>impacts.has(e.type)&&e.age<12) || cine;
       const emitters=fx?lights(fight,this.events,actors):[];
+      if(fx)V.LuzR2?.light(this,fight,actors,emitters);
       if(sol&&fx)V.Sol.lights(sol,fight,emitters);
       const rim=actors.map(f=>nearestLight(emitters,f));
       const layers=fx?(this.layers||=[new FighterLayer(),new FighterLayer()]):null;
       if(layers) {
         const opening=this.cinema&&fight.stop>10&&actors.some(f=>featured(f.id)&&f.move?.id==='super'&&f.landed);
-        layers[0].prepare(a,b,time,this.tick,fx,rim[0],flash,opening);
-        layers[1].prepare(b,a,time,this.tick,fx,rim[1],flash,opening);
+        const lab=fight.inspector?.hold?fight.inspector:null;
+        layers[0].prepare(a,b,time,this.tick,fx,rim[0],flash,opening,!!lab?.diretos?.[0]);
+        layers[1].prepare(b,a,time,this.tick,fx,rim[1],flash,opening,!!lab?.diretos?.[1]);
       }
+      if(fight.inspector?.hold)fight.inspector.medir?.(actors,layers,time,this.events);
       V.Eclipse?.prepared(actors,layers);
       c.save();
       if(sol){c.save();V.Sol.tilt(c,cam,true)}
-      this.stageLayer.draw(c,this,cam,fx,time,opts.contrast);
-      if(this.stage<2)drift(c,this.stage,cam,time,fx,false);
+      // Uma única fase visual por passo, inclusive no inspetor e na retomada.
+      const tempoAmbiente=this.ambiente?(this.ambiente.reduzido()?0:this.ambiente.clock/60):time;
+      // Aquecer os lutadores sem amostrar a pintura e os galhos antes
+      // de estabelecer a resolução da partida.
+      const preparando=V.Eclipse?.preparando;
+      if(!preparando||this.prepararPalco)this.stageLayer.present(c,this,cam,fx,tempoAmbiente,opts.contrast,fight,sol);
+      if(this.stage<2)drift(c,this.stage,cam,tempoAmbiente,fx,false);
       if(sol){
         c.restore();
         if(sol.dark>.001)rect(c,'rgba(8,9,34,'+sol.dark+')',0,0,1600,900);
         V.Sol.tilt(c,cam,false);
       }
       if(cine&&this.cinema) vignette(c,cine,fx,flash);
-      V.EclipseArena?.planes(c,this,cam,emitters,fx,flash,time,opts.contrast);
+      V.EclipseArena?.planes(c,this,cam,emitters,fx,flash,tempoAmbiente,opts.contrast);
+      V.AmbienteVivo?.reagir(c,this.ambiente,cam,emitters,fx,flash,opts.contrast);
+      V.R30?.shade(c,fight,this);
       pressure(c,cam,shock,shock&&contatoLivre(shock)?fx*[.16,.32,.69][pesoForja(shock)]:fx,flash);
       c.save();
       V.Epicentro.sky(c,fight,fx,flash);
@@ -2440,13 +2640,21 @@
       V.Epicentro.back(c,fight,actors,fx,flash);
       if(rubro&&this.cinema&&flash&&fx)quadroIntegral(c,acento,fx*flash*(fight.practice?.72:1));
       const pinceladas=fx && !supers ? actors.map((f,i)=>pincelIntegral(f,actors[1-i])) : null;
+      this.r2Pincel=pinceladas;
   
       if(layers) {
         if(!V.Eclipse?.bodies)V.EclipseArena?.reflect(c,this,actors,layers,fx,rim,flash);
         for(const e of this.scars)fracture(c,project,e,fx);
       }
       shadow(c,a,rim[0],fx,flash);shadow(c,b,rim[1],fx,flash);
+      V.LuzR2?.field(c,fight,fx,this.tick);
+      if(fx)V.ContatoVisual?.fundo(c,this,fight,actors,fx,flash);
+      if(fx&&fight.orbitaDraw)V.Vendaval37.paint(c,fight,false);
+      if(fx)this.esteira?.desenhar(c,fight,actors,fx);
+      if(fx)V.LuzR2?.paint(c,this,fight,actors,fx,flash,false);
       V.Eclipse?.world(c,actors,rim);
+      for(const f of actors)V.Chama29?.draw(c,f,fight,fx,flash,false);
+      for(const f of fight.assists)V.Chama29?.draw(c,f,fight,fx,flash,false);
       V.Estopim?.paint(c,fight,actors,fx,flash,false);
       if(sol)V.Sol.paint(c,fight,sol,false);
       for (const e of this.events) {
@@ -2480,6 +2688,8 @@
       character(c,under,time,over,fx,false,layers?.[under.side],rim[under.side],flash);
       character(c,over,time,under,fx,false,layers?.[over.side],rim[over.side],flash);
       c=V.Eclipse?.foreground(c)??c;
+      for(const f of actors)V.Chama29?.draw(c,f,fight,fx,flash,true);
+      for(const f of fight.assists)V.Chama29?.draw(c,f,fight,fx,flash,true);
       V.Estopim?.paint(c,fight,actors,fx,flash,true);
       if(fight.grip)V.Agarrao.front(c,fight,actors,fx,flash);
       for(const ator of [under,over]){
@@ -2502,16 +2712,23 @@
         comet(c,e,fx,true);
       }
       fragments(c,project,this.pieces,fx,true);
+      if(fx)V.ContatoVisual?.frente(c,this,fight,actors,fx,flash);
+      if(fx&&fight.orbitaDraw)V.Vendaval37.paint(c,fight,true);
+      if(fx)V.LuzR2?.paint(c,this,fight,actors,fx,flash,true);
       V.Epicentro.front(c,fight,actors,layers,fx,flash);
+      if(fx)for(const e of this.events)acento19(c,e,fx,flash);
       if(fight.inspector)fight.inspector.world(c,fight,cam,actors);
       c.restore();
-      if(this.stage<2)drift(c,this.stage,cam,time,fx,true);
-      else this.ambiente?.front(c,cam,fx,time);
+      if(this.stage<2)drift(c,this.stage,cam,tempoAmbiente,fx,true);
+      else this.ambiente?.front(c,cam,fx,tempoAmbiente);
+      if(!preparando||this.prepararPalco)V.AmbienteVivo?.frente(c,this.ambiente,cam,fx,opts.contrast);
       c.restore();
       if(sol?.blink)rect(c,'rgba(198,238,255,'+sol.blink+')',0,0,1600,900);
       if(fight.inspector)fight.inspector.panel(c,fight);
+      if(fight.orbitaDraw)V.Vendaval37.title(c,{fight});
       V.Eclipse?.finish();
     }
   }
+  Arena.positions=positions;
   V.Arena=Arena;
 })();

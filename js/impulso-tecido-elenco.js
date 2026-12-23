@@ -176,6 +176,7 @@
  const pouso=[-.58,-1,-.65,-.07,.37,.24,.09,0];
  const freio=[-.42,-1,-.86,-.2,.35,.16,0];
  function draw(c,f,o,name,b,img){
+   if(f.id!==3||!f.move)return false;
    const id=f.id,p=limites[id]?.[name];
    if(!p)return false;
    const m=f.move,t=f.t,a=f.passada?.impacto;
@@ -208,8 +209,12 @@
    const scale=min(v[0],v[4]/extent);
    tip*=scale;mid*=scale;
    if((abs(tip)+abs(mid)*.5)*extent<.41)return false;
+   return dobrar(c,img,b,vertical,L,p[1]*.005,p[2]*.005,tip,mid);
+ }
+ function dobrar(c,img,b,vertical,L,l,hg,tip,mid){
+   const extent=L*(vertical?b[7]:b[6]);
    const sx=b[0],sy=b[1],sw=b[2],sh=b[3],x=b[4],y=b[5],w=b[6],h=b[7];
-   const l=p[1]*.005,hg=p[2]*.005,d=hg-l;
+   const d=hg-l;
    const half=extent*.5,j=mid-2*tip,bleed=.76;
    c.drawImage.eclipseFold?.(c,img,b,vertical,L,l,hg,tip,mid);
    if(vertical){
@@ -250,5 +255,5 @@
    c.restore();
    return drawn;
  }
- V.ImpulsoTecidoElenco={draw,nova};
+ V.ImpulsoTecidoElenco={draw,nova,dobrar};
 })();

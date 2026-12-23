@@ -25,6 +25,7 @@
    medium: [[12,'a0',13,'a1'],['a1',15,'g1','g3',0]],
    heavy:  [['g1','a3',16,16,17],[18,19,19,'a3','a3','g1','g3',0]]
  };
+ V.guardaBrasa19=(f,sec)=>pose(f,0,sec)?.[0];
  function pose(f,idx,sec){
    const t=f.t;
    if(f.state==='taunt'){

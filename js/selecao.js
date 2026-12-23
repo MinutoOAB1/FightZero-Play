@@ -2,12 +2,13 @@
 (() => {
   'use strict';
   const V=globalThis.V, P=V.prefs, tau=2*Math.PI;
-  const {sin,cos,min,max,abs}=Math;
+  const {sin,cos,min,max}=Math;
   // A página recebe a decisão de movimento já resolvida em V.palco.
-  const ink=['#ff8a5d','#7befff','#ffcd64','#8effbd','#d7acff','#ff8fbf'];
-  const speed=[1.85,1.32,1.23,2.4,1.52,2.18];
+  const ink=['#ff8a5d','#7befff','#ffcd64','#8effbd','#d7acff','#ff8fbf','#ff6837'];
+  const speed=[1.85,1.32,1.23,2.4,1.52,2.18,1.36];
+  V.elencoSelecao=()=>V.roster;
   const frac=x=>x-Math.floor(x);
-  let atlas;
+  let atlas,rosto6;
   function portrait(){
     if(!atlas){atlas=new Image();atlas.src=V.asset('rostos')}
     return atlas;
@@ -35,7 +36,9 @@
       [127,168,119,157,135,155,131,164,2.3]],
     ['#9a175f','#fb49a5','#681345',
       [205,165,204,129,261,128,237,153,4.5],
-      [144,195,138,170,165,175,154,187,3.3]]
+      [144,195,138,170,165,175,154,187,3.3]],
+    ['#9e250f','#ff7914','#150d16',
+      [189,169,195,151,228,148,210,166,4]]
   ];
   function blink(c,id,value){
     if(value<=0)return;
@@ -60,14 +63,15 @@
     c.rotate((sway+breath*.25)*.005);
     c.scale(1.044+breath*.005,1.044+breath*.005);
     c.translate(-256,-256);
-    c.drawImage(atlas,id%3*512,(id/3|0)*512,512,512,0,0,512,512);
-    const period=[4.1,5.7,5.1,3.65,6.3,4.34][id],clock=(t+id*.73)%period;
+    if(id===6)c.drawImage(rosto6,0,0,512,512);
+    else c.drawImage(atlas,id%3*512,(id/3|0)*512,512,512,0,0,512,512);
+    const period=[4.1,5.7,5.1,3.65,6.3,4.34,5.82][id],clock=(t+id*.73)%period;
     // Fechamento rápido, pausa breve e abertura desacelerada.
     if(anim&&clock<.165)blink(c,id,min(1,clock/.046,(.165-clock)/.068));
   }
   // Pequenas mechas desenhadas à mão. A ponta segue o vento com atraso em relação à raiz.
   function hair(c,id,t,amount){
-    if(!amount||id===2)return;
+    if(!amount||id===2||id===6)return;
     const a=(t*speed[id]*1.68),dx=(sin(a)*6+cos(a*.53)*3)*amount,dy=cos(a-.81)*10*amount;
     function lock(x,y,bx,by,cx,cy,u,v,bend,w,shadow,base,edge){
       c.save();
@@ -111,7 +115,7 @@
   }
   // Brilhos nos acessórios, desenhados antes da atmosfera.
   function detail(c,id,t,amount){
-    if(!amount)return;
+    if(!amount||id===6)return;
     c.save();c.globalCompositeOperation='lighter';c.globalAlpha=amount;
     const pulse=.5+.5*sin(t*2.7+id);
     if(id===0){
@@ -174,45 +178,16 @@
 
   // A arte de cada personagem é alinhada pelo rosto e pela direção do golpe.
   const cortes=[
-    [1054,-147,0],[1040,-152,4],[1032,-131,-44],
-    [1080,-128,-4],[1050,-162,0],[1028,-105,-14]
+    [913,0,80],[938,-27,82],[902,-151,86],
+    [905,0,82],[920,-90,80],[930,0,78],[912,-130,82]
   ];
-  const signos=[
-    'M32 2C37 18 58 25 54 42A23 23 0 0 1 9 36Q11 27 20 21L19 34C30 27 33 17 32 2ZM32 28Q31 35 24 43Q19 55 32 57Q47 54 40 42Z',
-    'M32 1 40 22 61 14 47 33 61 50 40 42 32 63 24 42 3 50 17 33 3 14 24 22ZM32 15 24 32 32 49 40 32Z',
-    'M32 3 60 20 57 44 32 61 7 44 4 20ZM32 12 14 24 17 41 32 52 47 41 50 24ZM32 16 45 27 39 43 25 43 19 27Z',
-    'M2 25H40Q59 20 48 12Q39 8 36 20Q26 12 42 6Q62 3 61 20Q59 32 43 33H16ZM9 39H41Q60 39 51 53Q42 65 31 51Q46 56 44 47H18Z',
-    'M32 1 59 31 32 62 5 31ZM32 12 13 31 32 51 51 31ZM32 17 40 31 32 45 24 31Z',
-    'M34 2 9 36 28 35 18 62 56 22 36 25 49 2Z'
-  ];
-  const versus=`<svg class="sl-vs" viewBox="0 0 360 306" aria-hidden="true">
-    <defs>
-      <linearGradient id="sl-ouro" x1=".4" y1="0" x2=".61" y2=".99">
-        <stop stop-color="#fffff5"/><stop offset=".24" stop-color="#fff394"/><stop offset=".46" stop-color="#ffb325"/>
-        <stop offset=".48" stop-color="#fff9d3"/><stop offset=".53" stop-color="#fff29c"/><stop offset=".79" stop-color="#ff8b09"/><stop offset="1" stop-color="#eb2800"/>
-      </linearGradient>
-      <path id="sl-VS" d="M23 56 135 37 117 54 125 184 194 27 255 12 174 170 111 263 75 273 54 71Z
-        M342 47 313 107 307 93 253 100 228 131 297 121 309 138 293 173 232 243 117 266 164 206 155 221 218 207 251 165 179 175 168 156 231 70 296 55 277 68Z"/>
-    </defs>
-    <g transform="rotate(-3 180 153)" stroke-linejoin="round">
-
-      <use href="#sl-VS" y="7" stroke="#ffad39" stroke-width="18"/>
-      <use href="#sl-VS" y="6" fill="#9d2006" stroke="#330912" stroke-width="14"/>
-      <use href="#sl-VS" y="6" stroke="#a23606" stroke-width="4"/>
-      <use href="#sl-VS" fill="url(#sl-ouro)" stroke="#fff6b0" stroke-width="3.2"/>
-      <path fill="#86200c" d="M64 82 78 178 63 123ZM126 190 177 83 160 135ZM239 124 305 106 272 119ZM241 173 210 210 204 210ZM258 190 280 167 274 179ZM90 242 142 189 116 214Z"/>
-      <path fill="#fffdea" d="M1 58 131 35 82 51ZM41 81 118 55 85 73ZM90 161 7 191 87 167ZM99 156 317 99 221 128ZM167 160 200 151 191 156ZM242 246 354 154 325 186ZM81 271 34 298 91 261Z"/>
-    </g></svg>`;
-  const brush=`<svg class="sl-brush" viewBox="0 0 610 140" preserveAspectRatio="none" aria-hidden="true">
-    <path fill="#070a13" d="M0 19 563 5 502 25 605 14 525 38 582 41 449 74 545 73 377 127 0 140Z"/>
-    <path fill="currentColor" d="M0 16 467 9 428 16 593 3 502 28 576 22 392 57 497 50 458 69 548 62 360 96 514 88 331 109 456 108 330 127 0 135Z"/>
-    <path d="M0 6 275 11 0 12ZM199 5 588 0 331 10ZM279 129 483 113 443 120ZM379 97 600 70 515 88Z" fill="currentColor"/>
-    <path d="M0 118 340 107 317 116 443 108 280 132 375 132 0 144ZM347 63 578 30 464 55ZM382 30 520 14 441 29Z" fill="#080914" opacity=".56"/>
-    <path fill="#fff4d9" d="M0 13 527 5 133 17ZM0 134 344 125 291 132ZM478 31 581 14 512 29Z"/>
+  const versus=`<svg viewBox="0 0 198 227" class="sl-vs" aria-label="Versus">
+    <path d="M13 41l8 8 7-4 7 11 6 77 53-99-8 23 22-32 11-7-3 13 15-19-3 18 10-8-56 95-37 53-5-6-10 13-6-41-9-48 4 6zM172 56l17 6-12 27-20 16 6-19q-25 3-48 25l37-8 20 14-16 22-24 18-101 58 20-17-49 24 105-70 27-23-46 11-9-10 10-23q34-41 83-51M94 63l19-49-9 9zM21 158l-8-46 1 19zM50 213l85-50-9 9z" fill="#161416"/>
   </svg>`;
   const teclado=(key,txt)=>`<kbd>${key}</kbd>${txt}`;
   function bandeira(g,side,face){
     const ids=g.picks[side],vez=side===g.picking;
+    if(g.size===1)return `<div class="sl-banner solo"><b>${g.sideLabel(side)}</b></div>`;
     const lista=Array.from({length:g.size},(_,i)=>{
       const id=ids[i],marca=vez&&ids.length===i;
       return `<span class="sl-slot ${marca?'sl-now':''}${id!=null?' sl-locked':''}" aria-label="${id==null?'Posição '+(i+1):V.roster[id].name}">${id==null?i+1:face(id)}</span>`;
@@ -222,40 +197,44 @@
   }
   function lado(g,side,face){
     return `<section class="sl-side sl-${side}" aria-label="${g.sideLabel(side)}">
-      <div class="sl-image"><div class="sl-crop"></div></div>
+      <div class="sl-number"></div><div class="sl-image"><div class="sl-crop"></div></div>
       ${bandeira(g,side,face)}
-      <div class="sl-title">${brush}<div class="sl-label">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><path fill-rule="evenodd"/></svg>
-        <span></span></div><h2></h2></div>
+      <div class="sl-title"><h2></h2></div>
     </section>`;
   }
   function ficha(r){
     const stat=(n,v)=>`<div>${n}<b aria-label="${v} de 5">${[1,2,3,4,5].map(i=>'<u class="'+(v>=i?'lit':'')+'"></u>').join('')}</b></div>`;
     const special=[...r.specials,r.superName];
+    const termos=['Especial','→ + Especial','↓ + Especial','Forte + Especial'];
     return `<article class="bio" style="--color:${ink[r.id]}">
       <div class="bioHead"><h2>${r.name}</h2><small>${r.role}</small></div>
       <p>${r.bio}</p><div class="stats"><div>Vida<b>${r.hp}</b></div>${stat('Mobilidade',r.mobility)}${stat('Alcance',r.range)}${stat('Dificuldade',r.difficulty)}</div>
-      <div class="ability">${special.map((a,i)=>`<div><span>${['Especial','→ + Especial','↓ + Especial','Forte + Especial'][i]}</span><b>${a}</b></div>`).join('')}</div>
+      <div class="ability">${special.map((a,i)=>`<div><span>${termos[i]}</span><b>${a}</b></div>`).join('')}</div>
       <button class="sl-close" data-do="ficha" aria-label="Fechar ficha">×</button></article>`;
   }
+  const marcadores=(g,id,icon)=>g.picks.map((team,j)=>team.includes(id)?
+    `<span class="sl-pin sl-${j}">${g.sideLabel(j)} ${icon('check')}</span>`:'').join('');
+  const instrucao=g=>{
+    const turn=g.picks[g.picking].length;
+    if(!g.selectBoth&&g.size===1)return '<span>CPU</span> Sorteio';
+    const hint=turn?'Escolha a reserva '+turn:g.size>1?'Escolha o líder':'Escolha o lutador';
+    return `<span>${g.sideLabel(g.picking)}</span> ${hint}`;
+  };
   V.painelSelecao=(g,face,icon)=>{
     const pad=g.device==='pad',side=g.picking,ids=g.picks[side],turn=ids.length;
-    const grid=V.roster.map(o=>{
+    const grid=V.elencoSelecao(g).map(o=>{
       const taken=ids.includes(o.id);
-      const locked=g.picks.map((team,j)=>team.includes(o.id)?`<span class="sl-pin sl-${j}">${g.sideLabel(j)} ${icon('check')}</span>`:'').join('');
-      return `<button data-i="${o.id}" class="tile ${taken?'taken':''}" aria-label="${o.name}" aria-pressed="${taken}" style="--color:${o.color}">
+      const locked=marcadores(g,o.id,icon);
+      return `<button data-i="${o.id}" data-rival="${g.sideLabel(1)}" class="tile ${taken?'taken':''}" aria-label="${o.name}" aria-pressed="${taken}" style="--color:${o.color}">
         ${face(o.id)}<strong>${o.name}</strong><div class="sl-confirmed">${locked}</div>
         <span class="sl-pointer">${g.sideLabel(side)}</span></button>`;
     }).join('');
-    const hint=turn?'Escolha a reserva '+turn:g.size>1?'Escolha o líder':'Escolha o lutador';
-    const bg=V.asset(V.stageKeys[g.stage]),arena=V.stages[g.stage];
-    return `<div class="sl-deck sl-${side}" style="--sl-bg:url('${bg}')">
-      <div class="sl-scene"></div><div class="sl-velocity"></div>
+    return `<div class="sl-deck sl-${side} ${g.size===1?'single':'squad'}">
+      <div class="sl-scene"></div>
+      <div class="signature">Rivals</div><h1 class="sl-header">Escolha seu lutador</h1>
       ${lado(g,0,face)}${lado(g,1,face)}
-      <div class="sl-flame" aria-hidden="true"><img src="${V.asset('duelo_fogo')}" alt=""></div>
-      <div class="sl-heat">${versus}</div><div class="sl-sparks"></div>
-      <div class="sl-stage"><small>Local da batalha</small><h1>${arena}</h1></div>
-      <div class="sl-instruction"><span>${g.sideLabel(side)}</span> ${hint}</div>
+      <div class="sl-heat">${versus}</div>
+      <div class="sl-instruction">${instrucao(g)}</div>
       <div class="sl-info"></div>
       <div class="sl-rack"><div class="grid" aria-label="Lutadores">${grid}</div></div>
       <footer><div>${teclado(pad?'✚':'← →','Navegar')}</div>
@@ -266,73 +245,114 @@
   };
   let ilustracoes;
   V.anteciparSelecao=()=>{
-    if(!ilustracoes)ilustracoes=V.roster.map(o=>{
-      const img=new Image();img.alt='';img.draggable=false;img.decoding='sync';
-      img.src=V.asset('rito'+o.id+'retrato');
+    if(!ilustracoes||ilustracoes.length!==V.roster.length)ilustracoes=V.roster.map(o=>{
+      const img=new Image();img.alt='';img.draggable=false;img.decoding='async';
+      // A guarda do Orun é exclusiva da seleção. Os filmes usam a pose de ataque.
+      img.src=V.asset(o.id===2?'orunguarda':'rito'+o.id+'retrato');
       img.decode().catch(()=>{});
       return img;
     });
     return ilustracoes;
   };
-  // Os retratos mudam no lugar. Mover o cursor não reinicia o fogo, os
+  // Os retratos mudam no lugar. Mover o cursor não reinicia os
   // desenhos animados da grade nem a posição do ponteiro sobre os botões.
-  V.selecao=(g,screen)=>{
+  V.selecao=(g,screen,face,icon)=>{
     const root=screen.querySelector('.sl-deck'),motion=screen.classList.contains('p-motion')?1:0;
     const sides=Array.from(root.querySelectorAll('.sl-side')),grid=Array.from(root.querySelectorAll('.tile'));
     const info=root.querySelector('.sl-info'),file=root.querySelector('.sl-file');
-    const close=root.querySelector('button[data-do="back"]'),undo=close.lastChild.nodeValue;
-    const labels=['Prévia','Líder'];
-    const q=screen.querySelector('.sl-sparks');
-    if(motion&&P.effects>0&&P.flash>0){
-      q.style.opacity=P.flash*P.effects;
-      for(let j=0;j<32;j++){
-        const k=(j+1)*2.4,x=cos(k),y=sin(k);
-        const p=document.createElement('i');
-        p.style.cssText='--a:'+k+'rad;--t:'+(1.4+.9*abs(y))+'s;--gap:'+(-j*.87)+'s;--x:'+((115+abs(y)*220)*x)+'px;--y:'+((129+abs(x)*119)*y-64)+'px;';
-        q.appendChild(p);
-      }
-    }
-    const cache=V.anteciparSelecao();
-    function show(s,id,tag){
-      const el=sides[s],r=V.roster[id];
-      el.querySelector('.sl-label span').textContent=(tag?tag+'  /  ':'')+r.role;
+    const close=root.querySelector('button[data-do="back"]');
+    // Uma instância de cada imagem por lado permite confrontos espelhados.
+    // Enquanto a arte nova decodifica, conservar o retrato visível.
+    const cache=V.anteciparSelecao().slice(0,grid.length),visiveis=[null,null];
+    const paineis=sides.map((el,s)=>{
+      const target=el.querySelector('.sl-crop');
+      const imgs=cache.map((original,id)=>{
+        const img=s?original.cloneNode(false):original;
+        const [w,x,y]=cortes[id];
+        img.className='';
+        img.style.cssText='width:'+w+'px;left:'+x+'px;top:'+y+'px';
+        target.appendChild(img);
+        return img;
+      });
+      return {imgs,number:el.querySelector('.sl-number'),name:el.querySelector('h2')};
+    });
+    function show(s,id){
+      const el=sides[s],r=V.roster[id],painel=paineis[s];
       if(el.dataset.id===String(id))return;
       el.dataset.id=id;
-      const target=el.querySelector('.sl-crop'),[w,x,y]=cortes[id];
-      const img=cache[id].cloneNode(false);
-      img.style.cssText='width:'+w+'px;left:'+x+'px;top:'+y+'px';
-      target.replaceChildren(img);
-      el.querySelector('.sl-title path[fill-rule]').setAttribute('d',signos[id]);
-      el.querySelector('h2').textContent=r.name;
+      const img=painel.imgs[id];
+      const exibir=()=>{
+        if(!root.isConnected||el.dataset.id!==String(id)||visiveis[s]===img)return;
+        visiveis[s]?.classList.remove('sl-on');
+        img.classList.add('sl-on');visiveis[s]=img;
+      };
+      if(img.naturalWidth)exibir();
+      else img.onload=exibir;
+      painel.number.textContent=String(id+1).padStart(2,'0');
+      painel.name.textContent=r.name;
     }
-    const previews=[3,0,1,2,4,5];
+    const previews=[3,0,1,2,4,5,6].slice(0,grid.length);
+    let anterior=-1;
     function update(){
       const id=g.focus,s=g.picking;
       const other=previews.find(n=>n!==id&&!g.picks[0].includes(n));
-      const label=!g.selectBoth?'Sorteio':labels[0];
-      show(0,s?g.picks[0][0]:id,s&&g.size>1?labels[1]:'');
-      show(1,s?id:other,s?'':label);
-      for(const [n,b] of grid.entries()){
-        if(id===n)b.setAttribute('aria-current','true');
-        else b.removeAttribute('aria-current');
+      show(0,s?g.picks[0][0]:id);
+      show(1,s?id:other);
+      root.querySelector('.sl-instruction').classList.toggle('random',!g.selectBoth);
+      for(let j=0;j<grid.length;j++)grid[j].classList.toggle('rival',!s&&g.selectBoth&&other===j&&g.size===1);
+      if(anterior!==id){
+        grid[anterior]?.removeAttribute('aria-current');
+        grid[id].setAttribute('aria-current','true');anterior=id;
       }
+      if(!g.fichaAtiva&&!root.classList.contains('sl-reading'))return;
       root.classList.toggle('sl-reading',g.fichaAtiva);
       file.setAttribute('aria-expanded',String(!!g.fichaAtiva));
       file.lastChild.nodeValue=g.fichaAtiva?'Fechar ficha':'Ficha';
-      close.lastChild.nodeValue=g.fichaAtiva?'Fechar':undo;
+      close.lastChild.nodeValue=g.fichaAtiva?'Fechar':s||g.picks[0].length?'Desfazer':'Voltar';
       info.innerHTML=g.fichaAtiva?ficha(V.roster[id]):'';
     }
+    function equipe(){
+      // Reaproveitar os retratos só enquanto a lista e o tamanho da equipe
+      // forem os mesmos.
+      if(grid.length!==V.elencoSelecao(g).length||root.classList.contains('single')!==(g.size===1)){
+        g.render();return;
+      }
+      const s=g.picking;
+      root.classList.toggle('sl-0',!s);root.classList.toggle('sl-1',!!s);
+      root.querySelector('.sl-instruction').innerHTML=instrucao(g);
+      close.lastChild.nodeValue=s||g.picks[0].length?'Desfazer':'Voltar';
+      sides.forEach((el,i)=>{el.querySelector('.sl-banner').outerHTML=bandeira(g,i,face)});
+      grid.forEach((b,i)=>{
+        const taken=g.picks[s].includes(i);
+        b.classList.toggle('taken',taken);
+        b.setAttribute('aria-pressed',String(taken));
+        b.querySelector('.sl-confirmed').innerHTML=marcadores(g,i,icon);
+        b.querySelector('.sl-pointer').textContent=g.sideLabel(s);
+      });
+      update();
+    }
+    function dispositivo(){
+      const pad=g.device==='pad';
+      root.querySelectorAll('footer kbd').forEach((el,i)=>{
+        el.textContent=(pad?['✚','LB / RB','B','A']:['← →','Tab','Esc','Enter'])[i];
+      });
+    }
+    file.setAttribute('aria-expanded','false');
     update();
     const cards=grid.map(b=>canvas(256,256,b.querySelector('.face')));
+    if(cards.length>6&&!rosto6){rosto6=new Image();rosto6.src=V.asset('rosto6')}
     const img=portrait();
     let last=-1,frame=0,pass=0,disposed=false;
+    const tick=new Float64Array(cards.length);
     function paint(now){
       if(disposed||!root.isConnected)return;
       if(motion)frame=requestAnimationFrame(paint);
-      if(pass&&now-last<32&&motion||!img.naturalWidth)return;
+      if(pass&&now-last<15&&motion||!img.naturalWidth)return;
       const t=motion?now*.001:0;
       for(let i=0;i<cards.length;i++){
-        if(i!==g.focus&&pass&&motion&&pass%2!==i%2)continue;
+        if(i===6&&!rosto6.naturalWidth)continue;
+        if(i!==g.focus&&pass&&motion&&(now-tick[i]<45||i%3!==pass%3))continue;
+        tick[i]=now;
         const c=cards[i];
         c.setTransform(.50,0,0,.50,0,0);
         pose(c,i,t,motion);hair(c,i,t,motion);detail(c,i,t,motion*P.effects*P.flash*.75);
@@ -344,9 +364,12 @@
     else img.addEventListener('load',start,{once:true});
     const release=()=>{
       if(g.page!=='pick')ilustracoes=null;
+      for(const p of paineis)for(const im of p.imgs)im.onload=null;
       disposed=true;cancelAnimationFrame(frame);img.removeEventListener('load',start);
     };
     release.atualizar=update;
+    release.equipe=equipe;
+    release.dispositivo=dispositivo;
     return release;
   };
 })();

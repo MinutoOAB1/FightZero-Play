@@ -312,5 +312,5 @@
       !Number.isInteger(f.study)&&records[f.id]&&render(c,f,o))return;
    return drawBase(c,f,time,o);
  };
- V.Pulso={routes,score,records};
+ V.Pulso={routes,score,records,plant,arrival,depart,lowHold,guardCycle,tempo};
 })();

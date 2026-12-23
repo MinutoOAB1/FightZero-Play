@@ -26,7 +26,7 @@
    c.save();c.translate(x,y);
    if(angle)c.rotate(angle);
    c.globalAlpha*=clamp(strength);
-   c.drawImage(V.Prisma.fonte(sheets[key]),sx,sy,w,h,ox*s,oy*s,w*s,h*s);
+   V.Pranchas.efeito(c,sheets[key],sx,sy,w,h,ox*s,oy*s,w*s,h*s);
    c.restore();
  }
  function mask(c,x,y,w,h){
@@ -128,11 +128,11 @@
    const trap=p.kind==='trap',pulse=p.kind==='pulse';
    const t=(p.move.life||Math.ceil(p.move.range/p.move.speed))-p.life;
    let i=p.life<7?8-Math.floor(p.life/3):[3,4,5,4][Math.floor(t/(trap?4:2))%4];
-   if(trap&&p.delay>0)i=clamp(Math.floor(3*t/Math.max(1,p.move.delay)),0,2);
+   if(trap&&(p.delay>0||p.arming))i=clamp(Math.floor(3*t/Math.max(1,p.move.delay)),0,2);
    // O sinal de aviso da bobina pertence à camada original, acima do desenho.
    if(trap){
      local(c,p.x,0,p.dir,fx);
-     put(c,key,i,0,0,3.25*p.r,p.delay>0?.71:.96);
+     put(c,key,i,0,0,3.25*p.r,p.delay>0||p.arming?.71:.96);
      c.restore();
      return projectile.call(this,c,p,fx,flash);
    }

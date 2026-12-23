@@ -8,7 +8,8 @@
   const tones=[
     ['#ff7941','#ffdb65','#861e0b'],['#65e8ff','#e7ffff','#156290'],
     ['#ffbe42','#fff6a4','#773915'],['#63f6be','#edff7c','#0b796c'],
-    ['#c69afe','#ffeeff','#6429a8'],['#ff75af','#ffedff','#ab1762']
+    ['#c69afe','#ffeeff','#6429a8'],['#ff75af','#ffedff','#ab1762'],
+    ['#ff6837','#ffcd63','#87260e']
   ];
   // Tempo em segundos, índice do atlas, recuo horizontal, altura dos pés e altura da pose.
   // As curvas de voo são aplicadas depois, sem deformar o desenho.
@@ -40,7 +41,7 @@
     const x0=820+x+(next?u*(next[2]-x):0);
     return {sheet,src:[sx,sy,sw,sh],dst:[x0-width*anchor,738-lift-h2,width,h2]};
   }
-  function sprite(c,p){
+  function sprite(c,p,id,t){if(V.Cartum?.filme?.vitoria(c,id,t,p.dst))return;
     if(p.sheet?.naturalWidth)c.drawImage(V.Prisma.fonte(p.sheet),...p.src,...p.dst);
   }
   function stroke(c,color,line,pts,fill=false){
@@ -180,6 +181,21 @@
     }
   }
   function finish(c,id,t,amount){
+    if(id===6){
+      // A pose desenhada do convidado não usa as partículas do perfil físico.
+      const atlas=V.Cartum?.books?.[6],cel=atlas?.e74??atlas?.e0;
+      c.clearRect(490,0,1120,830);
+      if(!cel)return;
+      const h=min(518,591*cel.h/cel.w),w=h*cel.w/cel.h;
+      c.save();c.globalAlpha=ease(t/.26);
+      glow(c,819,736,299,57,'#02050d',1);
+      glow(c,819,744,205,15,'#02030e',1);
+      const dst=[820-w/2,738-h,w,h];
+      if(!atlas.e74||!V.Cartum.Convidado28||!V.Cartum.filme.vitoria(c,id,t,dst))
+        c.drawImage(cel.im,...dst);
+      c.restore();
+      return;
+    }
     const [a,b]=tones[id],p=pose(id,t);
     c.clearRect(490,0,1120,830);
     c.save();c.globalAlpha=ease(t/.26);
@@ -193,12 +209,12 @@
       band(c,id,t,a,b,false);
       if(id===4){
         for(const side of [-1,1]){
-          c.save();c.translate(side*(108+13*sin(t*1.48)),0);c.globalAlpha*=.24+power*.15;sprite(c,p);c.restore();
+          c.save();c.translate(side*(108+13*sin(t*1.48)),0);c.globalAlpha*=.24+power*.15;sprite(c,p,id,t);c.restore();
         }
       }
       c.restore();
     }
-    sprite(c,p);
+    sprite(c,p,id,t);
     if(amount){
       c.save();c.globalAlpha*=amount;
       c.globalCompositeOperation='lighter';
@@ -245,13 +261,17 @@
       root.style.setProperty('--edge','#425f82');
       const pair=element('div','v-draw');
       for(const side of [0,1]){
-        const id=f.active(side).id,portrait=element('div','face');
-        portrait.style.backgroundPosition=(id%3*50)+'% '+(id<3?'0%':'100%');
+        const id=V.idLutador(f.active(side)),portrait=element('div','face');
+        if(id===6){
+          portrait.classList.add('face6');
+          portrait.style.backgroundImage='url("'+V.asset('rosto6')+'")';
+        }else portrait.style.backgroundPosition=(id%3*50)+'% '+(id<3?'0%':'100%');
         pair.append(portrait);
+        if(id!==6)V.Cartum?.filme?.placa(portrait,id);
       }
       root.append(pair);return;
     }
-    const id=f.active(w).id,r=V.roster[id],section=root.querySelector('section');
+    const id=V.idLutador(f.active(w)),r=V.roster[id],section=root.querySelector('section');
     const portrait=root.querySelector('.winner'),title=element('div','v-title');
     root.style.setProperty('--color',tones[id][0]);
     root.style.setProperty('--edge',tones[id][2]);
@@ -263,6 +283,8 @@
     if(V.prefs.subtitles)section.querySelector('p').textContent='“'+r.quote+'”';
     const inset=element('div','v-outset'),line=element('div','v-rail');
     inset.append(portrait);
+    if(id===6)root.classList.add('v-convidado');
+    else V.Cartum?.filme?.placa(portrait,id);
     const label=element('i',''),name=element('b','');
     label.textContent=g.sideLabel(w)+'  ·  '+r.role;name.textContent=r.name;
     title.append(label,name);
@@ -276,7 +298,7 @@
     let frame=0,last=-100,closed=false;
     const draw=now=>{
       if(closed||g.page!=='result'||!root.isConnected)return;
-      const running=animated;
+      const running=animated&&(id!==6||now-start<540);
       const t=running?Math.max(.025,(now-start)/1000):2.3;
       if(!running||now-last>=1000/(t<1.4?60:30)-1){
         finish(c,id,t,unit(V.prefs.effects));last=now;
@@ -287,6 +309,10 @@
     draw(start);
     // Reexibe o quadro fixo se o sistema preferir movimento reduzido e
     // o atlas chegar depois da montagem local.
+    if(id===6){
+      V.Cartum?.ready?.then(()=>{if(!closed){cancelAnimationFrame(frame);draw(performance.now())}});
+      return done;
+    }
     const sheet=pose(id,2.3).sheet;
     if(!sheet.complete)sheet.decode().then(()=>{if(!closed){cancelAnimationFrame(frame);draw(performance.now())}}).catch(()=>{});
     return done;

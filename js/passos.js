@@ -5,7 +5,7 @@
  const V=globalThis.V;
  const wrap=(x,n)=>(x%n+n)%n;
  // Distâncias entre os apoios dos pés (frente e trás), preservadas para
- // o modelo articulado e para os efeitos sonoros de cada lutador.
+ // o modelo articulado, que anima as pernas pela distância percorrida.
  const cycles=[[46.58,80.56],[56.75,76.36],[77.27,59.36],[62.54,64.93],[63.3,87.98],[55.32,70.53]]
    .map(([front,back])=>({period:front+back,front}));
  const walking=s=>s==='guard'||s==='walk';
@@ -46,7 +46,16 @@
      const phase=wrap(prevPhase-dist,cycle.period);
      step.phase=phase;
      step.back=dist<0;
-     if(resume){
+      if(!V.prefs?.style){
+        // Ignição e Prisma trocam a pose a cada cinco passos, mesmo no recuo.
+        // O pé só toca ao entrar na pose de apoio com deslocamento real.
+        const frame=fase(f);
+        if(resume&&s===prev&&frame!==old.frame){
+          if(frame===1)step.foot=1;
+          else if(frame===3)step.foot=2;
+        }
+        step.frame=frame;
+      }else if(resume){
        if(Math.abs(phase-prevPhase)>cycle.period*.5)step.foot=1;
        else if((prevPhase<cycle.front)!==(phase<cycle.front))step.foot=2;
      }

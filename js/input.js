@@ -4,7 +4,7 @@
   const actions = V.actions = {
     up:'Pular',down:'Agachar',left:'Esquerda',right:'Direita',light:'Soco fraco',medium:'Soco médio',
     heavy:'Soco forte',kickLight:'Chute fraco',kickMedium:'Chute médio',kickHeavy:'Chute forte',
-    special:'Especial',team:'Convergência',pause:'Pausar',taunt:'Provocar',sol:'Exclusivo (Kairo / Orun)',
+    special:'Habilidade',team:'Convergência',pause:'Pausar',taunt:'Provocar',sol:'Exclusivo (Kairo / Orun)',
     a1:'Assistência 1',a2:'Assistência 2',tag:'Trocar lutador',grab:'Agarrar para trás'
   };
   const ids = Object.keys(actions);
@@ -171,7 +171,9 @@
         else if(magnitude>.56&&this.stick[s]<0)this.stick[s]=Math.abs(x)>Math.abs(y)?(x<0?22:23):(y<0?20:21);
         for(let n=0;n<24;n++){
           const a=n-16;
-          const on=p&&(n>=20?this.stick[s]===n:n<16?p.buttons[n]?.pressed:(p.axes[[1,1,0,0][a]]||0)*(a%2?1:-1)>0.56);
+          // Histerese por eixo evita um segundo toque ao oscilar no limiar.
+          const on=p&&(n>=20?this.stick[s]===n:n<16?p.buttons[n]?.pressed:
+            (p.axes[a<2?1:0]||0)*(a%2?1:-1)>(this.down.has(this.token(n,s))?.38:.56));
           if(on)this.press(n,s);else this.release(n,s);
         }
       }

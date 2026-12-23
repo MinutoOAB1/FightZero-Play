@@ -116,6 +116,7 @@ function arco(c,q,a,fx){
 // O agarrão desloca a dupla por uma curva, com vx e vy zerados. Medimos
 // os dois pivôs, inclusive onde a parede corta o deslocamento horizontal.
 function preparar(layer,f,fx){
+ if(V.Esteira36)return false;
  const r=layer.fluxo||={power:0,dx:0,dy:0,x:0,y:0,actor:null,frame:-1};
  const t=f.t,s=f.state,m=f.move,q=f.grip,frame=V.game?.fight?.frame;
  const same=r.actor===f.id&&r.state===s&&r.grip===q;
@@ -183,6 +184,7 @@ const flechas=ink.map(p=>{
  return img;
 });
 function desenha(c,layer,f,fx){
+ if(V.Esteira36)return;
  const r=layer.fluxo;
  if(!r?.power||!layer.active||!fx)return;
  const k=r.power,p=ink[f.id],length=19+58*k;
@@ -208,6 +210,8 @@ function desenha(c,layer,f,fx){
 // um segundo corpo, inclusive nas investidas de pouco deslocamento.
 const faixa=new Path2D('M-105 -25 Q-43 -21 16 -31 L-12 -12 L12 -6 L-36 3 L19 9 L-22 16 L5 24 Q-58 13 -104 32 Z');
 function membro(c,f,fx,layer){
+ if(V.Esteira36)return;
+ if(V.Cartum?.somenteMembro?.(f))return;
  const m=f.move;
  if(!fx||!m||f.grip||(f.state!=='attack'&&f.state!=='throw')||f.estopim||m.id==='sol'||m.id==='titan'||m.id==='grab')return;
  const lead=f.t-m.startup,tail=lead-m.active;

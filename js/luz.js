@@ -60,7 +60,7 @@
     let x,y,r,dx,dy,q;
     if(taunt){
       q=ramp(t,4,18)*(1-ramp(t,61,78));
-      [x,y]=luva(t);r=179;dx=-2.2;dy=1.2;
+      [x,y]=V.Cartum?.maoGesto(f)??luva(t);r=179;dx=-2.2;dy=1.2;
     }else{
       const m=f.move,age=t-m.startup;
       q=ramp(t,0,m.startup)*(1-ramp(age,m.active,m.active+10));

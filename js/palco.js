@@ -1,14 +1,16 @@
 (() => {
   'use strict';
   const V=globalThis.V, P=V.prefs;
-  const TAU=Math.PI*2, {sin,cos,min,max}=Math;
+  const {sin,cos,min}=Math;
   // Uma escolha controla a apresentação inteira. "Sistema" acompanha a preferência
   // do SO em tempo real. Os ajustes de efeitos e câmera da luta são independentes.
   const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const reduce=()=>P.apresentacao==='off'||(P.apresentacao==='auto'&&systemMotion.matches);
   systemMotion.addEventListener('change',()=>{
     const g=V.game;
-    if(P.apresentacao==='auto'&&['home','pick','duel','ready','result'].includes(g?.page))g.render();
+    if(P.apresentacao!=='auto')return;
+    if(g?.page==='loading')V.Chegada.movimento(g);
+    else if(['home','pick','duel','ready','result'].includes(g?.page))g.render();
   });
   function tag(root,element,cls){
     const el=document.createElement(element);
@@ -18,35 +20,6 @@
     const g=c.createRadialGradient(x,y,0,x,y,r);
     g.addColorStop(0,col);g.addColorStop(.21,col+'76');g.addColorStop(1,col+'00');
     c.globalAlpha=min(1,amount);c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
-  }
-  // Incandescência acompanhando a coroa do eclipse, entre as nuvens e o lenço.
-  function eclipse(c,t,amount){
-    const ox=930,oy=174;
-    c.globalCompositeOperation='lighter';
-    const wave=sin(t*1.56);
-    glow(c,804,oy+101,185,'#ff5518',amount*(.19+.06*wave));
-    glow(c,789,oy-51,128,'#ff9930',amount*(.15-.055*wave));
-    for(let i=0;i<28;i++){
-      const a=2.11+i*.086,ag=a+.033*sin(t*2+i*5);
-      const x=ox+cos(ag)*167,y=oy+sin(ag)*167;
-      const k=.5+.5*sin(i*7+t*2.4);
-      glow(c,x,y,23+k*29,i%3?'#ff6415':'#ffe7a4',amount*(.07+.39*k*k*k));
-      if(i%3)continue;
-      c.save();c.translate(x,y);c.rotate(ag);c.globalAlpha=.46*k*amount;
-      c.beginPath();c.moveTo(0,-13);
-      c.bezierCurveTo(23+k*27,-5,4,16,10+4*wave,37);
-      c.quadraticCurveTo(8,20,0,15);c.closePath();c.fillStyle='#ff963a';c.fill();c.restore();
-    }
-    // O brilho na luva e o reflexo nos olhos coincidem uma vez por ciclo.
-    const beat=Math.pow(max(0,cos(t*.94-.9)),26)*amount*P.flash;
-    if(beat>.003){
-      for(const [x,y,r] of [[1136,173,26],[1072,222,14],[1030,550,105]]){
-        glow(c,x,y,r,'#ff9420',beat*.77);
-        c.save();c.translate(x,y);c.rotate(-.34);c.scale(3,.145);
-        glow(c,0,0,r,'#fff7c4',beat*.77);c.restore();
-      }
-    }
-    c.globalCompositeOperation='source-over';
   }
   // Três planos de cinzas em trajetórias turbulentas, com inércia ao mudar de opção.
   function ash(c,t,energy,amount){
@@ -86,19 +59,13 @@
     const cover=screen.querySelector('.cover');
     if(!cover||reduce())return;
     const amount=min(1,P.effects);
-    const logo=screen.querySelector('.logo');
-    const ink=tag(logo,'div','p-light');
-    ink.style.opacity=String(P.flash);
-    ink.style.maskImage='url("'+logo.querySelector('img').src+'")';
-    ink.setAttribute('aria-hidden','true');
     if(!amount)return;
     screen.querySelectorAll('.homeList button').forEach((b,i)=>b.style.setProperty('--p-index',i));
     let previous=g.focus,kick=0;
     return frame(cover,1600,900,(c,t)=>{
       if(previous!==g.focus){kick=1;previous=g.focus}
       kick*=.91;
-      eclipse(c,t,amount);
-      ash(c,t,kick,amount);
+      ash(c,t,kick,amount*.42);
     });
   }
   // Maestria · os cortes, a órbita e os reflexos só vivem na tela de confronto.
@@ -142,7 +109,7 @@
   // A posição dos olhos de cada desenho foi alinhada à mesma linha de confronto.
   const enquadramentos=[
     [1320,-174,-102],[1300,-213,-70],[1284,-155,-166],
-    [1337,-198,-96],[1324,-201,-79],[1260,-128,-110]
+    [1337,-198,-96],[1324,-201,-79],[1260,-128,-110],[1300,-338,-75]
   ];
   const feixes=`<svg viewBox="0 0 920 560" preserveAspectRatio="none" aria-hidden="true">
     <path fill="currentColor" opacity=".48" d="M0 0h78l630 219L0 52Zm0 95 567 119L0 122Zm0 74 415 47L0 185Zm0 335 621-184L0 535Zm92 56 511-208-422 208Z"/>
@@ -230,10 +197,7 @@
     }
     return ()=>screen.style.removeProperty('--cf-local');
   }
-  V.confrontoConfirmado=screen=>{
-    // O impulso usa apenas o tempo já necessário para preparar a próxima luta.
-    if(!reduce())screen.querySelector('.cf-embate')?.classList.add('cf-partida');
-  };
+  V.movimentoReduzido=reduce;
   let lastPage='',lastLead=-1;
   V.palco=(g,screen)=>{
     const lead=g.spotlight?.lead;
@@ -244,8 +208,8 @@
     screen.classList.toggle('p-still',still);
     switch(g.page){
       case 'home':return home(g,screen);
-      case 'pick':return V.selecao(g,screen);
-      case 'duel':case 'ready':return confrontation(g,screen);
+      case 'pick':return V.UI.seletor(g,screen);
+      case 'duel':return confrontation(g,screen);
       case 'result':return V.vitoria(g,screen);
     }
   };

@@ -19,7 +19,8 @@
  }
  function prepare(sound,ids){
   if(!sound?.ctx||!ids.includes(0))return;
-  for(let key in V.EstBanco)decode(sound.ctx,key);
+  const keys=sound.sons34?['cry','orun','crash','skid']:Object.keys(V.EstBanco);
+  for(const key of keys)decode(sound.ctx,key);
  }
  function clear(side){
   for(let i=0;i<2;i++)if(side===undefined||side===i){
@@ -32,7 +33,7 @@
    for(let src of streams[i])if(src.preparo){src.stop();streams[i].delete(src)}
   }
  }
- function event(sound,e){
+ function event(sound,e,pan=0){
   const hit=e.type==='hit'||e.type==='counter'||e.type==='punish';
   const key=hit?'hit':e.type;
   if(!Object.hasOwn(V.EstBanco,key))return false;
@@ -42,12 +43,22 @@
    const bus=voice?sound.voice:sound.sfx;
    if(!bus||!(voice?V.prefs.voice:V.prefs.sfx))return;
    const clip=decode(a,k);
-   const src=sound.play(clip,bus,a.currentTime,voice?1.13:.92,1,e.dir<0?-.15:0);
+   const src=sound.play(clip,bus,a.currentTime,voice?1.13:hit?.72:.92,1,e.dir<0?-.15:0);
    if(!src)return;
    src.preparo=['windup','activation','charge','cry','ignition'].includes(k);
    streams[s].add(src);src.onended=()=>streams[s].delete(src);
   };
+  if(sound.sons34 && (hit||['windup','activation','charge','ignition'].includes(key))){
+   if(V.prefs.sfx)sound.sons34.event(e,pan);
+   if(hit&&e.targetId===2)play('orun',true);
+   return true;
+  }
   if(key==='activation'||hit)sound.duck(hit?.94:.83,.26);
+  if(hit&&e.damage>0){
+   const pan=e.dir<0?-.15:0;
+   sound.fx('plHit0',.78,1.04,pan,0,pan,.02,.125);
+   sound.fx('fzPoder',.66,.89,pan,.009,pan,.018,.252);
+  }
   play(key,key==='cry');
   if(hit&&e.targetId===2)play('orun',true);
   return true;

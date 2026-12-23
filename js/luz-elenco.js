@@ -388,7 +388,7 @@
       }
       fio(c,col[3],-w,-3,-r*.62,-8,r*.78,-4,3.8);
     }else if(kind==='trap'){
-      const armed=p.delay<=0,q=1-clamp(p.delay/max(1,m.delay)),a=t*.11;
+      const armed=p.delay<=0&&!p.arming,q=1-clamp(p.delay/max(1,m.delay)),a=t*.11;
       c.save();c.globalAlpha*=fx;
       halo(c,5,0,3,r*2,r*1.68,flash*(armed?.73:.29));
       c.translate(0,p.y);solo(c,5,0,r*1.33,t,flash);c.restore();

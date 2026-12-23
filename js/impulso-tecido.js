@@ -40,7 +40,7 @@
   const freio=[-.11,-.245,-.19,-.05,.09,.048];
   function draw(c,f,o,name,b,img){
     const p=atlas[name];
-    if(!p||f.id!==0)return false;
+    if(!p||f.id!==0||!f.move)return false;
     const m=f.move,t=f.t,a=f.passada?.impacto;
     let ponta,meio;
     if(a!=null&&a>=0&&a<7&&!f.y){

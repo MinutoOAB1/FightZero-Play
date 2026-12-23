@@ -37,7 +37,7 @@
       if(P.mute||!P.voice||!(ann?P.announcer:P.chatter))this.g.notice('Voz desativada nas opções de áudio.');
       const token=ann?key:key+this.id;
       const reaction=['attack','attackB','hurt','hurtB'].includes(key);
-      const duration=cast.play(token,ann?6:this.id,-1,reaction?'grunt':'phrase');
+      const duration=cast.play(token,ann?V.idLocutor:this.id,-1,reaction?'grunt':'phrase');
       this.message=V.lines[token][0];
       this.end=performance.now()+Math.max(1900,(duration||0)*1000+440);
     }
@@ -87,7 +87,7 @@
       }
       menu.push({label:m.id==='team'?'Ver Convergência':'Demonstrar golpe',primary:true,icon:'play',go:()=>this.test()});
       g.items=menu;
-      return `${heading('Estúdio','FightZero · Eclipse 4')}
+      return `${heading('Estúdio','Rivals · Eclipse 4')}
         <section class="studioMenu${book?' book':''}">${menuButtons(menu)}<p>O visual escolhido também vale nas partidas.</p></section>
         <div class="stageCard" style="--hero:${r.color}">
         <div class="studioNum">0${this.id+1}</div>

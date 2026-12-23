@@ -26,16 +26,16 @@
      if(g.tape.recording){g.notice('Encerre a gravação antes de habilitar o J2.');return}
      g.dummy=g.fight.dummy='local';
    }
-   g.desafio={s,key,id:g.fight.active(s).id};for(const t of g.fight.teams)t.classicLast=null;
+   g.desafio={s,key,id:V.idLutador(g.fight.active(s))};for(const t of g.fight.teams)t.classicLast=null;
    g.info=true;g.stack=[];g.resume();
  }
  function atualizar(g,force=false){
    const f=g.fight,dupla=g.dummy==='local';
    const t0=f.teams[0].classicLast,t1=dupla&&f.teams[1].classicLast;
    const last=t1&&(!t0||t1.frame>t0.frame)?t1:t0;
-   const feito=last&&last.actor===f.active(Number(last===t1)).id&&f.frame-last.frame<64;
+   const feito=last&&last.actor===V.idLutador(f.active(Number(last===t1)))&&f.frame-last.frame<64;
    const s=feito?Number(last===t1):dupla&&g.desafio?.s?1:0;
-   const id=f.active(s).id;
+   const id=V.idLutador(f.active(s));
    const k=feito?last.id:g.desafio?.s===s&&g.desafio.id===id?g.desafio.key:'skill';
    const right=feito?last.front==='right':f.active(s).dir===1;
    const pad=g.devices[s]==='pad',shortcut=!!(feito&&last.shortcut);
@@ -62,8 +62,8 @@
    ];
  }
  function guide(g){
-   const s=g.lerLado||0,p=g.fight?.active(s),id=p?.id??g.picks[s][0],right=p?p.dir===1:!s;
-   const rival=g.fight?.active(1-s).id??g.picks[1-s][0],pad=g.device==='pad';
+   const s=g.lerLado||0,p=g.fight?.active(s),id=V.idLutador(p)??g.picks[s][0],right=p?p.dir===1:!s;
+   const rival=V.idLutador(g.fight?.active(1-s))??g.picks[1-s][0],pad=g.device==='pad';
    const keys=mapas(s,right,false),buttons=mapas(s,right,true);
    const device=pad?buttons:keys,other=V.roster[rival].name;
    const comb=(seq,map)=>seq.split(' ').map(part=>[...part].map(k=>map[k]).join(' + ')).join(' › ');
@@ -74,17 +74,29 @@
    const command=m=>{
      const n=g.items.push({go:()=>fixar(g,s,m.id)})-1;
      const num=String(n+1).padStart(2,'0');
-     return '<button class="cmd-line" data-i="'+n+'"><span><i>'+num+'</i>'+C.titulo(id,m.id)+'</span><b>'+C.setas(m.id,right)+' + '+keys[abreviar[m.key]]+'</b><strong>'+C.notacao(m.id,right,false,s)+'</strong><b>'+C.notacao(m.id,right,true,s)+'</b><em>'+m.where+'</em></button>';
+     const compacto=id===6&&m.id==='team'?' style="font-size:21px"':'';
+     return '<button class="cmd-line" data-i="'+n+'"><span'+compacto+'><i>'+num+'</i>'+C.titulo(id,m.id)+'</span><b>'+C.setas(m.id,right)+' + '+keys[abreviar[m.key]]+'</b><strong>'+C.notacao(m.id,right,false,s)+'</strong><b>'+C.notacao(m.id,right,true,s)+'</b><em>'+m.where+'</em></button>';
    };
    const head='<div class="cmd-line cmd-head"><span>Técnica</span><span>Direções</span><span>Teclado J'+(s+1)+'</span><span>Controle</span><span>Quando usar</span></div>';
-   if(tab===0){
+   if(id===6&&tab===1){
+     const rows=[
+       ['Três socos','F G H','Perto do rival'],['Ritmo alternado','V G N','Chute baixo'],
+       ['Hell Spider','F G T','Média distância'],['Jet Burn','F G DT','Avanço'],
+       ['Hell Curtain','G ST','Lançamento'],['Prominence Burn','F G HT','Super · 3 níveis'],
+       ['Plus Ultra',V.prefs.simple?.[s]?'F G SY':'F G Y','Convergência · 3 níveis']
+     ];
+     body='<div class="cmd-line cmd-head"><span>Combinação</span><span>Passos</span><span>Teclado J'+(s+1)+'</span><span>Controle</span><span>Quando usar</span></div>'+
+       rows.map(([name,seq,use])=>'<div class="cmd-line"><span>'+name+'</span><b>'+seq.split(' ').length+'</b><strong>'+comb(seq,keys)+'</strong><b>'+comb(seq,buttons)+'</b><em>'+use+'</em></div>').join('');
+     hint='Comece perto e dê o próximo comando durante o impacto. Prominence Burn acerta até quatro vezes. Plus Ultra lança o rival antes da explosão aérea.';
+   }else if(tab===0){
      body=head+C.lista.filter(m=>!extensions.has(m.id)&&(m.only===undefined||id===m.only)).map(command).join('');
      hint='Para '+C.titulo(id,'skill')+', toque em '+keys.S+' e aperte '+keys.A+' + '+keys.F+' juntos. Inverta a direção ao trocar de lado. Super e Convergência também funcionam no ar.';
-     if(id===0)hint='Atalho do Estopim Solar no chão · '+ler(s,pad,'down')+' + '+ler(s,pad,'sol')+'. Use '+ler(s,pad,'sol')+' sozinho para o Sol Azul.';
+     if(id===2)hint='Use '+ler(s,pad,'sol')+' no chão. O Martelo do Titã causa 105 de dano no primeiro contato e chega a 307 com a coluna.';
+     if(id===0)hint='Atalho do Estopim Solar no chão · '+ler(s,pad,'down')+' + '+ler(s,pad,'sol')+'.';
    }else if(tab===1){
      body=head+C.lista.filter(m=>extensions.has(m.id)).map(command).join('');
      const line=(label,...parts)=>'<div><span>'+label+'</span><strong>'+parts.map(x=>x[0]==='@'?'<b>'+cat(x.slice(1))+'</b>':x[0]==='!'?'<i>'+x.slice(1)+'</i>':comb(x,device)).join(' &nbsp;→&nbsp; ')+'</strong></div>';
-     body+='<section class="cmd-routes">'+line('Especial em 3 acertos','F','G','@special')+line('Socos e chutes','V','G','N')+
+     body+='<section class="cmd-routes">'+line('Habilidade em 3 acertos','F','G','@special')+line('Socos e chutes','V','G','N')+
       line('Finalização no chão','F','G','@ruin')+
       line('Passo de combo','F','G','@step','F','G','@ruin')+
       line('Finalização aérea','F','G','SH','W','F','G','@fallFinish')+
@@ -96,12 +108,18 @@
        list.map(([name,seq])=>'<div><span>'+name+'</span><strong>'+comb(seq,keys)+'</strong><b>'+comb(seq,buttons)+'</b></div>').join('')+'</section>';
      const mid=rows.length/2;
      body='<div class="cmd-split">'+col(rows.slice(0,mid))+col(rows.slice(mid))+'</div>';
-     hint=tab===2?'Os seis ataques neutros também funcionam no ar. O chute fraco no chão exige defesa baixa. No teclado numérico, J2 usa 1, 2 e 3 para socos e 7, 8 e 9 para chutes.':'Segure baixo para variar a assistência. A troca exige uma reserva. Reverta na defesa ou interrompa o combo após o segundo acerto sofrido.';
+     hint=tab===2?'Os seis ataques neutros também funcionam no ar. O chute fraco no chão exige defesa baixa. No teclado numérico, J2 usa 1, 2 e 3 para socos e 7, 8 e 9 para chutes.':'Com 6 barras, acerte um Super e chame uma reserva para emendar outro. Cada Super custa 3 barras. Segure ↓ para variar a assistência comum.';
    }
-   const pick=tab<2;
+   if(id!==6&&tab===1&&V.recursos?.freio){
+     const [entrada,saida]=V.RotasR2.brake[id],m=V.moves[id];
+     hint='Freio em '+m[entrada].name+' · Use '+comb('VN',device)+
+       ' no preparo para parar uma vez por equipe na rodada. Ao acertar, use os mesmos botões para emendar '+m[saida].name+' por 1 nível, uma vez por combo. '+hint;
+   }
+   const pick=tab===0||id!==6&&tab===1;
    if(!pick)g.items.push({go:()=>g.back()});
    const foot=pick&&g.fight&&g.mode==='training'?(s&&g.dummy!=='local'?'Selecionar técnica ativa o J2 e fixa a sequência':'Selecione uma técnica para fixá-la na arena'):(pad?'View':'F1')+' troca o lutador consultado';
-   return '<section class="cmd-guide" style="--theme:'+V.roster[id].color+';--fade:'+V.roster[id].color+'42"><div class="cmd-intro"><div class="cmd-portrait face" style="background-position:'+(id%3*50)+'% '+(id<3?'top':'bottom')+'"></div>'+
+   const retrato=id===6?"background-size:cover;background-position:50% 32%;background-image:url('"+V.asset('rosto6')+"')":'background-position:'+(id%3*50)+'% '+(id<3?'top':'bottom');
+   return '<section class="cmd-guide" style="--theme:'+V.roster[id].color+';--fade:'+V.roster[id].color+'42"><div class="cmd-intro"><div class="cmd-portrait face" style="'+retrato+'"></div>'+
     '<div><small>J'+(s+1)+' &nbsp; / &nbsp; RIVAL À '+(right?'DIREITA':'ESQUERDA')+'</small><h1>'+V.roster[id].name+' <span>· Comandos clássicos</span></h1></div>'+
     '<button data-do="dadosClassicos">Dados dos golpes · X</button><button style="margin-left:16px" data-do="outroMapa">Ver '+other+' &nbsp; · &nbsp; '+(pad?'View':'F1')+'</button></div>'+
     '<div class="cmd-tabs">'+tabs.map((x,i)=>'<button data-tab="'+i+'" class="'+(i===tab?'atual':'')+'">'+x+'</button>').join('')+'</div>'+

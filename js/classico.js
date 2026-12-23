@@ -8,10 +8,9 @@
   {code:'214',key:'light',id:'skill',where:'No chão'},
   {code:'236',key:'kickLight',id:'rush',where:'No chão'},
   {code:'236',key:'medium',id:'original',where:'No chão'},
-  {code:'214214',key:'heavy',id:'estopim',where:'Chão · 1 nível',only:0},
-  {code:'214',key:'heavy',id:'sol',where:'Só Kairo no chão',only:0},
-  {code:'214',key:'heavy',id:'titan',where:'Chão · 1 nível',only:2},
-  {code:'236236',key:'heavy',id:'super',where:'Super · 1 nível'},
+  {code:'214214',key:'heavy',id:'estopim',where:'Chão · 3 níveis',only:0},
+  {code:'214',key:'heavy',id:'titan',where:'Chão · 3 níveis',only:2},
+  {code:'236236',key:'heavy',id:'super',where:'Super · 3 níveis'},
   {code:'214214',key:'kickHeavy',id:'team',where:'Convergência · 3 níveis'},
   {code:'236',key:'kickMedium',id:'step',where:'1 nível · uma vez por combo'},
   {code:'214',key:'medium',id:'ruin',where:'Após 2 acertos no chão'},
@@ -48,13 +47,14 @@
  }
  function ler(g,s,input,front){
    const team=g.teams[s],f=g.active(s),p=input.pressed||{},h=input.held||{},now=g.frame;
-   if(!V.labNames[f.id]||s===1&&g.mode!=='versus'&&g.dummy!=='local'&&g.dummy!=='replay')return;
+   const ator=V.idLutador(f);
+   if(!V.labNames[ator]||s===1&&g.mode!=='versus'&&g.dummy!=='local'&&g.dummy!=='replay')return;
    if(!team.gesto?.line.length&&!team.gesto?.dir&&!input.turns?.length&&
       !(h.down||h.left||h.right||p.down||p.left||p.right)){
      if(team.gesto)team.gesto.travarDash=false;
      return;
    }
-   const t=estado(team,front,f.id),a=t.line,b=t.time;
+   const t=estado(team,front,ator),a=t.line,b=t.time;
    t.travarDash=false;
    const down=!!(h.down||p.down),l=!!(h.left||p.left),r=!!(h.right||p.right);
    const mask=(down?1:0)|(l?2:0)|(r?4:0);
@@ -93,10 +93,11 @@
    }
    a.length=b.length=0;
    if(!code||down&&!l&&!r)return;
-   const m=lista.find(x=>x.key===key&&x.code===code&&(x.only===undefined||x.only===f.id));
+   const m=lista.find(x=>x.key===key&&x.code===code&&(x.only===undefined||x.only===ator));
    if(!m)return;
-   const id=motionId(f.id,m.id);
-   if(f.y&&['rush','skill','original','sol','estopim','titan','ruin'].includes(m.id))return;
+   const id=motionId(ator,m.id);
+   if(f.endeavor&&(id==='step'||id==='end'))return;
+   if(f.y&&['rush','skill','original','estopim','titan','ruin'].includes(m.id))return;
    if(!f.y&&m.id==='fallFinish')return;
    if(id==='step'||id==='end'){
      // As extensões só existem dentro de um combo confirmado.

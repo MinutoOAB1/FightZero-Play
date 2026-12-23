@@ -25,6 +25,7 @@ globalThis.V.mapaAstros={"astro1attack":[[52,4,495,581,-109.14,-235.09,202.89,23
  const gesture=t=>t<4||t>=79?-1:t<11||t>=70?0:t<25||t>=39&&t<49?1:t<31||t>=49&&t<53?2:3;
  const grip=[null,[[48,-205],[90,-209],[58,-228],[83,-206]],[[80,-221],[88,-213],[50,-178],[41,-161]],[[51,-111],[80,-185],[72,-196],[35,-195]],[[8,-211],[71,-215],[64,-215],[-94,-174]],[[16,-186],[86,-189],[49,-164],[91,-181]]];
  function mao(f){
+   if(f.state==="taunt"&&V.Cartum?.on&&f.id===3)return V.Cartum.maoGesto(f);
    const i=gesture(f.t);
    return f.state==='taunt'&&i>=0?grip[f.id]?.[i]:null;
  }
@@ -42,6 +43,7 @@ globalThis.V.mapaAstros={"astro1attack":[[52,4,495,581,-109.14,-235.09,202.89,23
    }
    return s.d;
  }
+ V.guardaAstro19=(f,sec)=>pose(f,sec,0)?.[0];
  function pose(f,seconds,hd,dist=0){
    const {id,state,t,move:m}=f,lume=id===3;
    if(!id)return;

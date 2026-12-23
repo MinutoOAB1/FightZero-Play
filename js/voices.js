@@ -2,12 +2,16 @@
 (() => {
   'use strict';
   const V=globalThis.V;
+  const locutor=V.idLocutor=7;
+  const identidade=f=>f?.endeavor?6:(V.idLutador?.(f)??f?.id);
+  const provocacoes6=['taunt6','taunt6b','taunt6c'];
+  const chamados6={special:'spec6',rush:'rush6',skill:'skill6',super:'super6',link:'super6',team:'team6',assist:'rush6',alt:'skill6',tag:'tag6'};
   // Cada perfil combina frequência de base, presença, cor, eco e dobra.
   const profiles=[
     [1.018,2700,3.6,.058,0], [.979,3540,2.8,.092,1.014],
     [.909,840,3,.082,.978], [1.047,3770,2.5,.055,0],
     [.97,1450,2.9,.125,.992], [1.009,2320,4,.042,1.029],
-    [.929,2010,4,.103,.986]
+    [1,2010,0,0,0], [.929,2010,4,.103,.986]
   ];
   function getBuffer(a,id){
     const bytes=atob(V.lines[id][1]),buf=a.createBuffer(1,bytes.length,16000);
@@ -29,7 +33,7 @@
   };
   class Cast{
     constructor(sound){
-      this.sound=sound;this.bank=new Map();this.active=new Set();this.variants={};this.reset();
+      this.sound=sound;this.bank=new Map();this.active=new Set();this.variants={};this.provocacao6=[0,0];this.reset();
     }
     reset(){
       this.stop();this.last=-10;this.air=-10;this.speech=-1;this.effortEnd=-1;
@@ -77,11 +81,11 @@
       }
       return src.buffer.duration;
     }
-    play(key,id=6,side=-1,kind='phrase',volume=1,delay=0){
+    play(key,id=locutor,side=-1,kind='phrase',volume=1,delay=0){
       const a=this.sound.ctx;
       if(!a||!V.lines[key]||!V.prefs.voice||V.prefs.mute||document.hidden)return;
-      if(id===6?!V.prefs.announcer:!V.prefs.chatter)return;
-      const cfg=profiles[id],short=kind==='grunt',ann=id===6;
+      if(id===locutor?!V.prefs.announcer:!V.prefs.chatter)return;
+      const cfg=profiles[id],short=kind==='grunt',ann=id===locutor;
       const featured=id===0||id===3,superMove=key.startsWith('super');
       const reading=short?(key.startsWith('hurt')?'hurt':'effort'):
         superMove?'super':key.startsWith('reply')?'reply':'line';
@@ -149,7 +153,7 @@
     }
     say(key,duration=60,delay=0){
       if(!V.prefs.announcer)return;
-      const spoken=this.play(key,6,-1,'phrase',1,delay);
+      const spoken=this.play(key,locutor,-1,'phrase',1,delay);
       this.announced=V.lines[key][0];this.life=duration;
       this.air=this.sound.ctx?.currentTime||0;
       return spoken;
@@ -157,13 +161,13 @@
     opening(game,rivals){
       this.reset();
       if(rivals){[this.lead,this.reply]=rivals;return}
-      this.lead=(game.round%2?'first':'alt')+game.fight.active(0).id;
-      this.reply='reply'+game.fight.active(1).id;
+      this.lead=(game.round%2?'first':'alt')+identidade(game.fight.active(0));
+      this.reply='reply'+identidade(game.fight.active(1));
     }
     intro(game){
       const t=game.intro, f=game.fight;
-      if(t===V.dialogueLength)this.play(this.lead,f.active(0).id,0);
-      if(t===V.replyLength)this.play(this.reply,f.active(1).id,1);
+      if(t===V.dialogueLength)this.play(this.lead,identidade(f.active(0)),0);
+      if(t===V.replyLength)this.play(this.reply,identidade(f.active(1)),1);
       if(t===75){this.stop('story');this.say('ready');this.sound.ui('ready')}
       if(t===18)this.say('start');
     }
@@ -174,7 +178,7 @@
       for(let i=0;i<2;i++){
         const s=i^this.breathSide;
         const f=fight.active(s),hp=f.hp/f.maxHp;
-        if(!(hp>0&&hp<=.28)||!['idle','guard','crouch','guardLow'].includes(f.state))continue;
+        if(f.endeavor||!(hp>0&&hp<=.28)||!['idle','guard','crouch','guardLow'].includes(f.state))continue;
         const src=a.createBufferSource(),pan=a.createStereoPanner(),out=a.createGain();
         src.buffer=this.sound.lib.effect(f.id?'breath'+f.id:'pant');
         src.playbackRate.value=[.98,1.02,.91,1.07,.94,1.03][f.id]*(1+.04*this.sound.random());
@@ -219,11 +223,19 @@
       }
       if(!f.events.length)this.breathe(f);
       for(const e of f.events){
-        const s=e.side,i=e.id,now=this.sound.ctx?.currentTime||0;
+        if(e.orbita37||e.type==='orbita')continue;
+        const s=e.side,now=this.sound.ctx?.currentTime||0;
+        // O evento de troca parte do lutador que sai. Deixe comigo é
+        // a fala de entrada, inclusive quando o reserva assume após um KO.
+        let i=identidade(e);
+        if(e.type==='tag'&&e.text&&(i===6||e.text===V.roster[6]?.name)){
+          i=V.roster.find(r=>r.name===e.text)?.id??i;
+        }
         if(e.move==='estopim'&&e.damage&&e.targetId===2)continue;
         if(e.type==='taunt'){
-          const key='taunt'+i;
-          if(f.active(s).state!=='taunt'||!V.prefs.chatter||!V.lines[key])continue;
+          if(f.active(s).state!=='taunt'||!V.prefs.chatter)continue;
+          const key=i===6?provocacoes6[this.provocacao6[s]++%provocacoes6.length]:'taunt'+i;
+          if(!V.lines[key])continue;
           this.play(key,i,s,'phrase',1);
           if(game.hud)game.hud.captions[s]={id:i,text:'“'+V.lines[key][0]+'”',life:V.tauntFrames,taunt:true};
         }else if(e.type==='swing'){
@@ -232,6 +244,16 @@
             const strongCry=(i===0||V.elencoHD?.['attackB'+i]?.length)?forceful:Math.random()>=.5;
             this.play((strongCry?'attackB':'attack')+i,i,s,'grunt',forceful?.94:.68);
           }
+        }else if(i===6&&['special','tag','assist','super','team'].includes(e.type)){
+          const key=chamados6[e.move];
+          if(!key||!V.lines[key]||!V.prefs.chatter)continue;
+          const forte=e.type==='super'||e.type==='team';
+          const chamadas=this.lastSpecialCall[s];
+          if(!forte&&(now<this.speech||now-(chamadas.get(key)??-10)<2.6))continue;
+          chamadas.set(key,now);
+          const duracao=this.play(key,i,s,'phrase',forte?1:e.type==='special'?.85:.7);
+          const life=Math.max(59,Math.ceil((duracao||V.duracaoVoz6[key])*60)+6);
+          if(game.hud)game.hud.captions[s]={id:i,text:'“'+V.lines[key][0]+'”',life};
         }else if(['special','tag','assist'].includes(e.type)||
           (e.type==='super'&&e.move==='link'&&(i===0||i===3))){
           if(now>this.speech+.25&&V.prefs.chatter){
@@ -255,7 +277,7 @@
         }else if(e.type==='perfect'&&now-this.air>2&&now>this.speech){
           this.say('perfect');
         }else if(e.damage){
-          const hits=f.combo[s].hits,j=e.targetId??f.active(1-s).id;
+          const hits=f.combo[s].hits,j=f.active(1-s)?.endeavor?6:(e.targetId??identidade(f.active(1-s)));
           if(f.winner!==null)continue;
           if(hits>=3&&now-this.air>1.36&&now>this.speech-.1&&[3,5,7,10].includes(hits)){
             const name=hits===3?'three':hits===5?'five':hits===7?'combo':'limit';
@@ -283,7 +305,8 @@
       const message=game.mode==='versus'?'s'+(s+1):s?'defeat':game.mode==='arcade'&&game.round===3?'finish':'victory';
       const spoken=this.say(message)||0;
       const delay=V.prefs.announcer?Math.max(game.mode==='versus'?1.89:.91,spoken+.06):.03;
-      this.play('win'+win.id,win.id,s,'phrase',1,delay);
+      const id=identidade(win);
+      this.play('win'+id,id,s,'phrase',1,delay);
     }
   }
   V.dialogueLength=305;V.replyLength=191;

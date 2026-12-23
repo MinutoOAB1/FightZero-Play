@@ -23,7 +23,11 @@
  varying vec2 v;
  void main(){
    v=vec2(aPosition.x,2.*aPosition.y-1.);
-   vec2 p=uReta.xy+uReta.zw*v.x+uNormal.xy*v.y;
+   // Cada faixa detalhada possui 12 seções. As duas pontas permanecem
+   // presas às coordenadas da pose. A deformação só afeta a luz do golpe.
+   float arch=4.*v.x*(1.-v.x);
+   float span=1.+uNormal.w*(.19*arch-.38*abs(v.x-.5));
+   vec2 p=uReta.xy+uReta.zw*v.x+uNormal.xy*(span*v.y+uNormal.z*arch);
    gl_Position=vec4(p.x/960.-1.,1.-p.y/540.,0.,1.);
  }
  `;
@@ -95,9 +99,11 @@
    float q=37.*floor(.5*t),w=peak(x-.49,.5);
    float bolt=y+w*(grain(7.*x,q)*.6+grain(20.*x,q+9.)*.31);
    float branch=bolt-w*(.35+.51*grain(x*13.,q+17.));
+   float fork=bolt+w*(.49+.33*grain(x*19.,q+3.));
    return vec3(1.,.05,.38)*(.82*peak(bolt,.21)+.75*peak(branch,.095))
       +vec3(.99,.62,.87)*peak(bolt,.052)+vec3(.17,.94,1.)*peak(branch,.031)
-      +vec3(.9,.99,1.)*peak(bolt,.023);
+      +vec3(.9,.99,1.)*peak(bolt,.023)
+      +vec3(.19,.82,1.)*peak(fork,.022)*smoothstep(.32,.66,x)*w;
  }
  void main(){
    float x=v.x,t=uPerfil.y,id=uPerfil.x;
@@ -128,14 +134,45 @@
      this.P=P;this.world=world;this.group=new P.Container();world.addChild(this.group);
      this.program=P.GlProgram.from({name:'Eclipse • afinidades',vertex,fragment});
      this.geometry=new P.MeshGeometry();this.bank=[];
+     const positions=[],indices=[];
+     for(let i=0;i<=12;i++){
+       positions.push(i/12,0,i/12,1);
+       const j=2*i;
+       if(i)indices.push(j-2,j-1,j,j,j-1,j+1);
+     }
+     this.ribbon=new P.MeshGeometry({positions:new Float32Array(positions),
+       uvs:new Float32Array(positions),indices:new Uint32Array(indices)});
      const texture=pointTexture(P);
      this.sparks=new P.ParticleContainer({texture,blendMode:'add',dynamicProperties:{position:true,vertex:true,rotation:true,color:true,uvs:false}});
      this.dots=Array.from({length:capacity},()=>new P.Particle({texture,anchorX:.5,anchorY:.5,alpha:0}));
      this.group.addChild(this.sparks);
+     // Reserva flexível. Um único lado pode usar tudo. Se ambos disputarem
+     // a última vaga, substitui-se a cauda de menor prioridade do lado majoritário.
+     this.slots=[new Uint16Array(capacity),new Uint16Array(capacity)];
+     this.traces=[new Uint16Array(budget),new Uint16Array(budget)];
+     this.occupied=new Uint16Array(4);
+     this.side=0;
+     this.stats={discarded:[0,0],peakDots:0,peakTraces:0};
      this.count=this.used=0;this.clear();
+   }
+   allocate(dot){
+     const side=this.side,me=side+(dot?0:2),other=me^1;
+     const ids=dot?this.slots:this.traces,size=dot?capacity:budget;
+     const taken=this.occupied;
+     let index=dot?this.count:this.used;
+     if(index<size){
+       if(dot)this.count++;else this.used++;
+     }else{
+       if(taken[me]>=size/2){this.stats.discarded[side]++;return -1}
+       this.stats.discarded[side^1]++;
+       index=ids[side^1][--taken[other]];
+     }
+     ids[side][taken[me]++]=index;
+     return index;
    }
    clear(){
      this.group.visible=false;
+     this.occupied.fill(0);
      this.used=this.count=0;
    }
    slot(){
@@ -145,29 +182,34 @@
        uPerfil:{type:'vec4<f32>',value:new Float32Array(4)}
      });
      const shader=new P.Shader({glProgram:this.program,resources:{params:buffer}});
-     const mesh=new P.Mesh({geometry:this.geometry,shader});mesh.blendMode='add';
+     const mesh=new P.Mesh({geometry:this.ribbon,shader});mesh.blendMode='add';
      this.group.addChildAt(mesh,this.bank.length);
      this.bank.push({mesh,buffer});
      return this.bank[this.bank.length-1];
    }
    // x,y são coordenadas de luta, com o piso em zero e altura negativa.
    trace(id,x,y,X,Y,width,k,bend=0,phase=0){
-     if(k<.01||this.used>=budget)return;
+     if(k<.01)return;
      const dx=X-x,dy=Y-y,l=sqrt(dx*dx+dy*dy);
      if(l<3)return;
      const nx=-dy/l*width,ny=dx/l*width;
-     const slot=this.bank[this.used]||this.slot(),m=this.m;
-     this.used++;slot.mesh.visible=true;
+     const index=this.allocate(false);
+     if(index<0)return;
+     const slot=this.bank[index]||this.slot(),m=this.m;
+     slot.mesh.visible=true;
      const u=slot.buffer.uniforms,A=u.uReta,B=u.uNormal,C=u.uPerfil;
      A[0]=m.a*x+m.c*y+m.e;A[1]=m.b*x+m.d*y+m.f;
      A[2]=m.a*dx+m.c*dy;A[3]=m.b*dx+m.d*dy;
      B[0]=m.a*nx+m.c*ny;B[1]=m.b*nx+m.d*ny;
-     C[0]=id;C[1]=this.t+phase;C[2]=clamp(k*this.fx)*(.69+.31*this.flash);C[3]=bend;
+     B[2]=this.detail?bend*.64:0;B[3]=this.detail?1:0;
+     C[0]=id;C[1]=this.t+phase;C[2]=clamp(k*this.fx)*(.69+.31*this.flash);C[3]=bend-B[2];
      slot.buffer.update();
    }
    dot(x,y,w,h,a,color,k){
-     if(k<.022||this.count===capacity)return;
-     const p=this.dots[this.count++];
+     if(k<.022)return;
+     const index=this.allocate(true);
+     if(index<0)return;
+     const p=this.dots[index];
      p.x=x;p.y=y;p.rotation=a;p.scaleX=w/96;p.scaleY=h/20;p.tint=color;p.alpha=clamp(k*this.fx);
    }
    // No fogo o vento puxa as cinzas para cima. O basalto perde altura e cai.
@@ -181,8 +223,16 @@
        if(id===0){Y-=u*u*64;angle-=cos(A)*u*.93}
        else if(ice){Y+=u*u*24;angle+=u*1.33}
        else if(rock){Y=min(-4,Y-.64*h*a+72*u*u);angle=u*4.9+q}
-       else if(id===3){Y+=h*.44*sin(t*.17+u*7.+i);angle+=sin(i+t*.16)*.54}
-       else if(id===4){Y+=sin(u*PI*3+q)*h*.3;angle=PI*.25+u*.6}
+       else if(id===3){
+         const phi=u*PI*2+q*PI+t*.075;
+         X+=cos(phi)*h*.29*a;Y+=sin(phi)*h*.49*a;
+         angle=Math.atan2(dy+cos(phi)*h*2.7,dx-sin(phi)*h*1.7);
+       }
+       else if(id===4){
+         const echo=floor(u*4)/4;
+         X=x+dx*echo+(X-x-dx*echo)*.45;
+         Y+=sin(echo*PI*3+q)*h*.3;angle=PI*.25+echo*.6;
+       }
        else {angle+=q*.38;Y+=sin(t*.57+i)*h*.13}
        const w=rock?size*2.6:ice?size*3.7:size*(id===4?2:4.6);
        this.dot(X,Y,w,rock||id===4?size*1.64:size*.87,angle,col[i%3],k*a);
@@ -203,7 +253,7 @@
    convergence(f,t,k,prep){
      const cv=f.convergence;if(!cv)return;
      const d=cv.dir,id=f.id,x=f.x,y=-f.y;
-     const tip=V.Posturas?.tip(f),tx=x+d*(tip?.x??95),ty=y-(tip?.y??145);
+     const tip=V.Posturas?.tip(f),mao=V.Cartum?.emissao?.arena(f),tx=mao?.x??(x+d*(tip?.x??95)),ty=mao?.y??(y-(tip?.y??145));
      const q=ease((t+5)/6),a=k*prep,h=cv.aim;
      this.orbit(id,tx,ty,19+34*prep,32+17*prep,d,a,18);
      // Durante a pausa de ativação o gesto fica parado. O traço converge
@@ -252,6 +302,7 @@
      }
    }
    fighter(f,recipient){
+     if(f.endeavor)return V.Chama29?.particles(this,f);
      const m=f.move;
      if(!m||!tags.has(m.id)||f.state!=='attack')return;
      const id=f.id,tag=m.id,t=f.t-m.startup,d=f.dir,x=f.x,y=-f.y;
@@ -263,11 +314,12 @@
      const k=prep*(1-ease((t-m.active)/(cv?11:9)));
      if(k<.008)return;
      if(cv){this.convergence(f,t,k,prep);return}
+     const mao=id===0?V.Cartum?.emissao?.arena(f):null;
      if(tag==='super'||tag==='link'||m.ender){
        if((id===0||id===3)&&tag==='super'&&!f.landed)return;
        const down=tag==='fallFinish',h=down?74:m.contact??146;
        const reach=min(m.range-16,m.ender?195:245);
-       const X=x+d*(58+(reach-58)*q),Y=y-(down?167-131*q:h);
+       const X=mao?.x??(x+d*(58+(reach-58)*q)),Y=mao?.y??(y-(down?167-131*q:h));
        this.trace(id,x+d*25,y-(down?196:h-16),X,Y,down?49:66,k*.8,-.14*d);
        this.stream(id,X,Y,-d*(down?59:177),down?-120:37,53,k,26);
        if(!m.ender)this.orbit(id,X,Y,69,97,d,k);
@@ -293,15 +345,15 @@
      if(id===0){
        if(third){
          // A coluna enrola o lado externo do antebraço.
-         const X=x+d*112,H=88+232*q;
+         const X=mao?.x??(x+d*112),H=mao?y-mao.y:88+232*q;
          this.trace(0,X,y-7,X+d*14,y-H,48,k,.27*d);
          this.trace(0,x+d*95,y-119,x+d*45,y-H-25,24,k*q*.77,.38*d,7);
          this.stream(0,X,y-34,-d*22,-H*.86,52,k,33);
        }else if(second){
-         this.trace(0,x+23*d,y-110,x+d*119,y-131,34,k*q,.21*d);
-         this.stream(0,x+d*99,y-126,-d*82,47,48,k,32);
+         this.trace(0,x+23*d,y-110,mao?.x??(x+d*119),mao?.y??(y-131),34,k*q,.21*d);
+         this.stream(0,mao?.x??(x+d*99),mao?.y??(y-126),-d*82,47,48,k,32);
        }else{
-         const X=x+d*(30+84*q),Y=y-(m.air?108:146-41*q);
+         const X=mao?.x??(x+d*(30+84*q)),Y=mao?.y??(y-(m.air?108:146-41*q));
          this.orbit(0,X,Y,49,53,d,k);
          this.trace(0,X-d*87,Y+33,X+d*56,Y-37,27,k,.38*d);
          this.stream(0,X,Y,-d*61,-9,31,k*.81,17);
@@ -360,7 +412,7 @@
      const age=(p.move.life||Math.ceil(p.move.range/p.move.speed))-p.life;
      const k=min(1,p.life/5);
      if(p.kind==='trap'){
-       const live=p.delay<=0;
+       const live=p.delay<=0&&!p.arming;
        this.orbit(5,x,-13,live?67:43,11,d,k*(live?1:.45),16);
        // A bobina não é ofensiva durante o aviso de colocação.
        if(live)this.trace(5,x-d*27,-5,x+d*24,-77,24,k*.77);
@@ -417,6 +469,8 @@
      }
    }
    done(){
+     this.stats.peakDots=max(this.stats.peakDots,this.count);
+     this.stats.peakTraces=max(this.stats.peakTraces,this.used);
      for(let i=this.used;i<this.bank.length;i++)this.bank[i].mesh.visible=false;
      // O banco conserva 320 partículas, mas só as vivas enviam vértices.
      // A ordem é estável e o UV estático precisa de atualização só ao crescer.
@@ -438,11 +492,15 @@
      if(!fx||V.Poderes?.ativo===false){this.clear();return false}
      this.t=arena.tick??fight.frame;this.stop=fight.stop||0;this.fx=clamp(fx);this.flash=clamp(flash??1);
      this.m=m||this.world.localTransform;
+     this.detail=V.recursos?.poderes&&!arena.ambiente?.reduzido();
      this.used=this.count=0;
-     for(const f of actors)this.fighter(f);
-     if(fight.assists)for(const a of fight.assists)this.fighter(a,fight.active?.(a.side));
-     if(fight.projectiles)for(const p of fight.projectiles)this.projectile(p);
-     if(arena.marks)for(const f of actors)this.residue(arena,f);
+     this.occupied.fill(0);
+     for(const f of actors){this.side=f.side;this.fighter(f)}
+     V.Chama29?.impactDots(this,arena.events||[]);
+     if(this.detail)V.LuzR2?.ribbons(this,arena,fight,actors);
+     if(fight.projectiles)for(const p of fight.projectiles){this.side=p.side;this.projectile(p)}
+     if(fight.assists)for(const a of fight.assists){this.side=a.side;this.fighter(a,fight.active?.(a.side))}
+     if(arena.marks)for(const f of actors){this.side=f.side;this.residue(arena,f)}
      return this.done();
    }
  }

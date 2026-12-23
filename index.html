@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#0b101e">
-  <title>FightZero</title>
-  <link rel="preload" href="assets/capa.webp" as="image" fetchpriority="high">
+  <title>Rivals</title>
+  <link rel="preload" href="assets/capa_tinta.webp" as="image" fetchpriority="high">
   <link rel="icon" href="assets/selo.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -15,7 +15,7 @@
     <filter id="deutan" color-interpolation-filters="sRGB"><feColorMatrix values="1.07 -.12 .05 0 0   .09 .89 .02 0 0   -.24 .46 .78 0 0   0 0 0 1 0"/></filter>
     <filter id="tritan" color-interpolation-filters="sRGB"><feColorMatrix values=".97 -.31 .34 0 0   .05 1.15 -.2 0 0   .11 .22 .67 0 0   0 0 0 1 0"/></filter>
   </defs></svg>
-  <main id="stage" aria-label="FightZero">
+  <main id="stage" aria-label="Rivals">
     <canvas id="battle" width="1920" height="1080" hidden></canvas>
     <canvas id="eclipse" width="1920" height="1080" hidden aria-hidden="true"></canvas>
     <canvas id="foreground" width="1920" height="1080" hidden aria-hidden="true"></canvas>
@@ -25,9 +25,10 @@
     <canvas id="film" width="1920" height="1080" hidden aria-label="Cena de combate. Enter para pular"></canvas>
     <div id="notice" role="status"></div>
   </main>
-  <noscript>Ative o JavaScript do navegador para jogar FightZero.</noscript>
+  <noscript>Ative o JavaScript do navegador para jogar Rivals.</noscript>
   <script src="js/data.js"></script>
   <script src="js/input.js"></script>
+  <script src="js/recursos.js"></script>
   <script src="js/prisma.js"></script>
   <script src="js/impactos.js"></script>
   <script src="js/elementos.js"></script>
@@ -37,12 +38,18 @@
   <script src="js/sintoniaFX.js"></script>
   <script src="js/som-y.js"></script>
   <script src="js/pulso-som.js"></script>
+  <script src="js/banco-sfx34.js"></script>
+  <script src="js/sons34.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/lines.js"></script>
   <script src="js/elenco.js"></script>
+  <script src="js/grito37.js"></script>
   <script src="js/voices.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/combat.js"></script>
+  <script src="js/impacto-r2.js"></script>
+  <script src="js/mobilidade-r2.js"></script>
+  <script src="js/rotas-r2.js"></script>
   <script src="js/fighters.js"></script>
   <script>V.drawClassic=V.drawFighter</script>
   <script src="js/models.js"></script>
@@ -64,6 +71,7 @@
   <script src="js/selecao.js"></script>
   <script src="js/vitoria.js"></script>
   <script src="js/palco.js"></script>
+  <script src="js/chegada.js"></script>
   <script src="js/brasa.js"></script>
   <script src="js/luz.js"></script>
   <script src="js/desafio.js"></script>
@@ -86,13 +94,13 @@
   <script src="js/impulso.js"></script>
   <script src="js/impulso-tecido.js"></script>
   <script src="js/paisagens.js"></script>
+  <script src="js/ambiente-vivo.js"></script>
+  <script src="js/contato-visual.js"></script>
+  <script src="js/luz-r2.js"></script>
+  <script src="js/camera-r2.js"></script>
   <script src="js/entradas.js"></script>
   <script src="js/sol-combate.js"></script>
   <script src="js/classico.js"></script>
-  <script src="js/sol-som.js"></script>
-  <script src="js/sol-audio.js"></script>
-  <script src="js/sol-plasma.js"></script>
-  <script src="js/sol-visual.js"></script>
   <script src="js/impulso-elenco.js"></script>
   <script src="js/impulso-tecido-elenco.js"></script>
   <script src="js/arrasto-fichas.js"></script>
@@ -100,7 +108,6 @@
   <script src="js/pixi.min.js"></script>
   <script src="js/eclipse-arena.js"></script>
   <script src="js/eclipse-mov.js"></script>
-  <script src="js/eclipse-sol.js"></script>
   <script src="js/eclipse-poderes.js"></script>
   <script src="js/eclipse-corpo.js"></script>
   <script src="js/eclipse.js"></script>
@@ -118,6 +125,62 @@
   <script src="js/agarrao.js"></script>
   <script src="js/fluxo-fichas.js"></script>
   <script src="js/fluxo.js"></script>
+  <script src="js/escolas-r2.js"></script>
+  <script src="js/ia-r2.js"></script>
+  <script src="js/recortes.js"></script>
+  <script src="js/tecidos.js"></script>
+  <script src="js/camera-cartum.js"></script>
+  <script src="js/pranchas-cartum.js"></script>
+  <script src="js/pranchas-cartum-golpes.js"></script>
+  <script src="js/pranchas-cartum-kairo.js"></script>
+  <script src="js/pranchas-cartum-lume.js"></script>
+  <script src="js/pranchas-cartum-entrada.js"></script>
+  <script src="js/pranchas-cartum-posturas-kairo.js"></script>
+  <script src="js/pranchas-cartum-posturas-lume.js"></script>
+  <script src="js/respirar-cartum.js"></script>
+  <script src="js/velocidade-cartum.js"></script>
+  <script src="js/atores-cartum.js"></script>
+  <script src="js/agarrar-cartum.js"></script>
+  <script src="js/cinema-cartum.js"></script>
+  <script src="js/emissao-cartum.js"></script>
+  <script src="js/posturas-cartum.js"></script>
+  <script src="js/passos-cartum.js"></script>
+  <script src="js/ataques-cartum.js"></script>
+  <script src="js/atlas23-1.js"></script>
+  <script src="js/atlas23-2.js"></script>
+  <script src="js/atlas23-4.js"></script>
+  <script src="js/atlas23-5.js"></script>
+  <script src="js/elenco-cartum.js"></script>
+  <script src="js/cenas-cartum.js"></script>
+  <script src="js/tecidos-cartum.js"></script>
+  <!-- Inicio R28 -->
+  <script src="js/intermedias28.js"></script>
+  <script src="js/marcha28-0.js"></script>
+  <script src="js/marcha28-1.js"></script>
+  <script src="js/marcha28-2.js"></script>
+  <script src="js/marcha28-3.js"></script>
+  <script src="js/marcha28-4.js"></script>
+  <script src="js/marcha28-5.js"></script>
+  <script src="js/atlas28-6.js"></script>
+  <script src="js/passada28.js"></script>
+  <script src="js/endeavor28.js"></script>
+  <!-- Fim R28 -->
+  <script src="js/atlas29.js"></script>
+  <script src="js/fogo29.js"></script>
+  <script src="js/chamas29.js"></script>
+  <script src="js/voz29.js"></script>
+  <script src="js/voz30.js"></script>
+  <script src="js/brasa30.js"></script>
+  <script src="js/pulso31.js"></script>
+  <script src="js/prominence30.js"></script>
+  <script src="js/vento-cartum.js"></script>
+  <script src="js/lume-poses37.js"></script>
+  <script src="js/orbita37.js"></script>
+  <script src="js/estouro38.js"></script>
+<script src="js/explosao38.js"></script>
+<script src="js/vendaval37.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/queda37.js"></script>
+  <script src="js/desempenho37.js"></script>
 </body>
 </html>

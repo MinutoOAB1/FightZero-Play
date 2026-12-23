@@ -161,12 +161,18 @@
   const preparations=new Map();
   function prepare(id){
     if(preparations.has(id))return preparations.get(id);
-    const works=id>=2?[load(fontes[id]).work,load('porticos').work]:[];
+    const works=[load(fontes[id]).work];
+    if(id>=2)works.push(load('porticos').work);
     const work=Promise.all(works).then(ok=>{
       if(!ok.every(Boolean)){preparations.delete(id);return false}
       if(id>=2)environment(id);
       V.EclipseArena?.prepare(id);
+      V.AmbienteVivo?.preparar(id);
       return true;
+    }).catch(err=>{
+      preparations.delete(id);
+      console.warn('Falha ao preparar a arena',err);
+      return false;
     });
     preparations.set(id,work);
     return work;
@@ -194,6 +200,7 @@
     constructor(id){
       this.id=id;this.snow=id===3;this.clock=0;this.lastHit=-20;this.heat=0;
       this.objects=build(id);this.blasts=[];this.chips=[];
+      this.vento=0;
       // O medalhão pertence à grade central. Um golpe decisivo o quebra
       // de uma vez ou dois contatos pesados podem abrir suas juntas.
       if(V.EclipseArena)this.objects.push(makePiece(1000,5,86,2));
@@ -245,6 +252,8 @@
     }
     advance(){
       this.clock++;this.heat*=.865;
+      // A rajada acompanha a direção do contato e cede gradualmente.
+      this.vento+=.068*(this.heat*(this.direction||0)-this.vento);
       for(const p of this.objects){
         p.shake*=.80;
         if(p.age>=0&&p.age<70)p.age++;
@@ -304,7 +313,7 @@
       // tremores ou zoom. As camadas de ação não entram nesta imagem.
       const key=[Math.round(cam.x*4),Math.round(cam.y*4),Math.round(z*2500),+!!contrast,this.sky.naturalWidth].join('/');
       if(key!==this.lastView){this.lastView=key;this.rest=0}
-      if(this.plateKey!==key&&++this.rest>=4){
+      if(this.plateKey!==key&&(this.prepararPlaca||++this.rest>=4)){
         if(!this.plate){
           const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
           this.plate=canvas.getContext('2d',{alpha:false});
@@ -316,6 +325,7 @@
       if(this.plateKey===key)c.drawImage(this.plate.canvas,0,0,1600,900);
       else this.panorama(c,cam,contrast,sx,sy,w,h,top,sunx,k);
       if(power){
+        if(this.sky.naturalWidth)V.AmbienteVivo?.montanha(c,this,sx,sy,w,h,top,cam.z,power,contrast);
         const reaction=this.heat*(P.flash??1);
         glow(c,snow?'#72ffe6':'#ffdc94',sunx,suny,284,136,(.18+.035*sin(t*1.4)+reaction*.27)*power);
         if(snow){
@@ -332,7 +342,7 @@
           }
         }else{
           // Bandos com asas articuladas. O susto dos impactos abre a formação.
-          const offset=(t*30%2300)-390;
+          const offset=t*30-390+this.vento*17;
           c.save();c.strokeStyle='#43273a';c.lineWidth=1.8;c.lineCap='round';c.globalAlpha=.66*power;
           c.beginPath();
           for(let i=0;i<10;i++){

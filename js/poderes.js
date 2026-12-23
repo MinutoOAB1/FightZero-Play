@@ -116,8 +116,8 @@ function kairo(c,f,t,fx,front,flash){
  const p=f.t-f.move.startup,up=ramp(p,-5,2),peak=ramp(p,-2,3),decay=1-ramp(p,6,19),heat=1-ramp(p,4,14);
  const strength=decay*(.26+.74*ramp(p,-8,0)),v=t*.43;
  const top=(p<0?mix(54,283,ramp(p,-6,0)):300+53*ramp(p,0,6))+7*sin(v);
- const armX=p<-6?1:p<-2?65:47;
- const armY=p<-6?-76:p<-3?-102:p<-2?-129:p<0?-221:-255;
+ const mao=V.Cartum?.emissao?.local(f),armX=mao?mao.x:p<-6?1:p<-2?65:47;
+ const armY=mao?mao.y:p<-6?-76:p<-3?-102:p<-2?-129:p<0?-221:-255;
  if(!front){
   ground(c,40,101+66*up,t,strength,true,flash);
   bloom(c,47,-top*.48,130*strength+30,top*.88,'#ff3609',strength*.53*flash);
@@ -352,8 +352,8 @@ function motion(f,t){
 // A labareda central fica atrás dela para preservar os dedos e as linhas da manga.
 function fistFire(c,f,t,fx,front,flash){
  const {age,recover,launch,energy,strength,wake}=motion(f,t),air=f.move.air;
- const x=air?mix(31,126,launch):age<0?mix(29,74,ramp(age,-7,0)):mix(103,87,ramp(recover,0,8));
- const y=air?-107:age<0?mix(-143,-115,ramp(age,-8,-2)):mix(-103,-144,ramp(recover,0,6));
+ const mao=V.Cartum?.emissao?.local(f),x=mao?mao.x:air?mix(31,126,launch):age<0?mix(29,74,ramp(age,-7,0)):mix(103,87,ramp(recover,0,8));
+ const y=mao?mao.y:air?-107:age<0?mix(-143,-115,ramp(age,-8,-2)):mix(-103,-144,ramp(recover,0,6));
  const r=(23+32*launch+2.6*sin(.73*t))*(air?.84:1);
  const sweep=ramp(age,-4,1),v=t*.47;
  if(!front){
@@ -399,7 +399,7 @@ function fistFire(c,f,t,fx,front,flash){
 // atrás dos ombros e tornozelos e uma onda longitudinal em primeiro plano.
 function solar(c,f,t,fx,front,flash){
  const {age,energy,launch,strength,wake}=motion(f,t),v=t*.41;
- const reach=ramp(f.t,0,f.move.startup),x=mix(25,141,launch),y=mix(-116,-162,launch);
+ const mao=V.Cartum?.emissao?.local(f),reach=ramp(f.t,0,f.move.startup),x=mao?.x??mix(25,141,launch),y=mao?.y??mix(-116,-162,launch);
  const len=(112+220*reach)*(1+.03*cos(v));
  if(!front){
     ground(c,-36,179,t,wake,true,flash);

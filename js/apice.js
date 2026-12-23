@@ -39,14 +39,17 @@ function trace(f,dist){
 }
 function align(e,f,other){
   if(!e.forja||e.projectile||!(e.damage>0)||V.prefs.style!==0)return;
-  const move=f.move?.labStrike&&f.move.id===e.move?f.move:{...V.moves[e.id][e.move],air:e.air===true};
-  if(!move.id||move.ender)return;
-  const dist=Math.abs(other.x-f.x);
-  const p=trace({...f,state:'attack',move,phase:'active',t:move.startup},dist);
+  // Só alinhar quando o lutador ainda apresenta o golpe que causou o
+  // evento. Uma troca simultânea pode já ter iniciado a reação dele.
+  const m=f.move;
+  if(!m||f.state!=='attack'||f.id!==e.id||m.id!==e.move||m.cost||m.ender||
+     e.ender||f.dir!==e.dir||!!m.air!==!!e.air||f.t<m.startup||f.t>=m.startup+m.active)return;
+  const p=trace(f,Math.abs(other.x-f.x));
   if(!p)return;
+  const half=V.Caixas.half,base=e.targetBottom??other.y,h=e.targetHeight??V.Caixas.heightOf(other);
   e.extensao=true;e.pincel=p.key;
-  e.x=clamp(f.x+p.x*e.dir,other.x-46,other.x+46);
-  e.y=clamp(f.y+p.y,other.y+16,other.y+(other.low?132:211));
+  e.x=clamp(f.x+p.x*e.dir,other.x-half,other.x+half);
+  e.y=clamp(f.y+p.y,base,base+h);
 }
 function trail(c,f,p,hit,fx,flash,front){
   const [art,angle,w,h,rank]=strokes[p.key],arc=art==='arco';
@@ -171,9 +174,11 @@ function cue(sound,m){
   const t=m.age,b=t-peak(m.air);
   if(!t){fx('inhale',.235,1.42,.74,-.5);fx('forge',.205,1.36,-.68,0)}
   if(t===13){fx(m.air?'gale':'fire',.31,m.air?1.06:1.23,-.67,.63);fx('fabric',.16,1.22,-.35)}
-  if(b===-6)fx(m.air?'sweep':'whip',.29,1.06,-.95,.42);
+  if(b===-6)fx('fabric',.093,.92,-.95,.42);
   if(!b){
-    fx(m.air?'slam':'rib',.45,.93);fx('sub',.46,m.air?.84:1.02);
+    fx('plHit0',.76,1.06);fx('plP2',.64,m.air?1.04:.942,-.05,.115,.004);
+    sound.play(sound.lib.effect('fzPoder',sound.variation('fzPoder')),sound.film.sfx,now+.011,.625,m.air?.889:.969,0,.269,.096);
+    fx('sub',.23,m.air?.84:1.02);
     fx('corona',.415,m.air?1.16:.91,-.14,.91,.009);
     fx('forge',.267,1.27,-.4,.47,.022);
   }
@@ -207,7 +212,7 @@ function portrait(c,m,p){
     c.translate(X,Y);c.rotate(-.102+.034*k+u*.09);c.translate(-X,-Y);
   }
   if(m.side===1&&m.targetId===0)c.filter='hue-rotate(144deg) saturate(1.2)';
-  stamp(c,air?'mergulho':'maos',0,0,0,1920,1080);
+  if(!V.Cartum?.filme?.abertura(c,m,0,0))stamp(c,air?'mergulho':'maos',0,0,0,1920,1080);
   c.restore();
   for(let i=0;i<14*p.effects;i++){
     const x=(t*103+rand(911+i)*2451)%2451-137;
@@ -247,17 +252,17 @@ function scene(c,m,p,b,hit){
   const k=m.targetId;
   c.save();c.translate(xo,yo);c.rotate((air?-.19:.016)+hit*.16+out*(air?1.54:1.17));c.scale(-2.81,2.81);c.translate(0,116);
   const target={id:k,side:1-m.side,hp:500,state:b<0?'idle':'hit',x:0,y:b>6?103:0,t:b<0?0:Math.min(b+1,19),dir:-1,vx:0,vy:b<12?11:-6,remaining:28,phase:'active',move:null};
-  V.drawFighter(c,target,(b+90)/60,{style:0,separation:270,mirrorSkin:m.side===0&&k===0});c.restore();
+  if(!V.Cartum?.filme?.rival(c,m,b))V.drawFighter(c,target,(b+90)/60,{style:0,separation:270,mirrorSkin:m.side===0&&k===0});c.restore();
   if(p.effects&&b>=-6&&b<19){
     c.save();c.translate(destX,destY);c.rotate(air?.92:-.09);
     c.globalAlpha*=p.effects*ease(-6,1,b)*(1-ease(3,19,b));
     stamp(c,'soco',clamp(4+Math.floor(b/3),1,8),-1297,-553,1557,1106);
     c.restore();
   }
-  const key=air?'ceu':'terra',rect=frames[key][frame];
+  if(!V.Cartum?.filme?.ataque(c,m,b,x,y,destX,destY,frame)){const key=air?'ceu':'terra',rect=frames[key][frame];
   c.save();c.translate(x,y);c.scale(size,size);
   if(m.side===1&&k===0)c.filter='hue-rotate(144deg) saturate(1.2)';
-  stamp(c,key,frame,-rect[2]*.5,air?-rect[3]*.5:-(frame<2?610:576),rect[2],rect[3]);c.restore();
+  stamp(c,key,frame,-rect[2]*.5,air?-rect[3]*.5:-(frame<2?610:576),rect[2],rect[3]);c.restore();}
   if(b>=0){
     glow(c,destX,destY,495,'#ff7423',hit*p.flash);
     if(p.effects){

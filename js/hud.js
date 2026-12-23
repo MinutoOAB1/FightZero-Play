@@ -5,7 +5,7 @@
   const V = globalThis.V ||= {};
   const {min,max,ceil,floor} = Math;
   const ink='#080d1c', cream='#fff9e9', mint='#82ffc9', gold='#ffe77a';
-  const teamColor=['#ff5035','#39dafa'],teamLight=['#ffb477','#abffff'];
+  const teamColor=['#ff4439','#3ae7f2'],teamLight=['#ffb477','#abffff'];
   const champagne='#ffe1a0',bronze='#b39060';
   const cap = (v,lo=0,hi=1) => max(lo,min(hi,v));
   const sec = frames => (ceil(frames/6)/10).toFixed(1).replace('.',',')+' s';
@@ -59,7 +59,7 @@
     c.save();
     path(c,[x+cut,y,x+w,y,x+w-cut,y+h,x,y+h]); c.clip();
     box(c,V.roster[id].color,x,y,w,h);
-    if(atlas?.complete && atlas.naturalWidth) {
+    if(!V.Cartum?.filme?.retrato(c,id,x+w*.57,y+h*.405,h*2.17)&&atlas?.complete&&atlas.naturalWidth) {
       const a=atlas.naturalWidth/3, b=atlas.naturalHeight/2;
       const source=min(a,b)*0.85;
       c.translate(x+w,y); c.scale(-1,1);
@@ -68,71 +68,67 @@
     c.restore();
     if(dead) slab(c,'#080d1cb8',x,y,w,h,cut);
   }
-  // O vidro das barras fica sob o traço de dano. A ponta luminosa e
-  // as marcas de décimos continuam legíveis em fundos claros.
-  function health(c,x,y,w,h,hp,trail,s) {
-    const cut=10,track=w-cut,edge=max(2,track*hp);
-    slab(c,ink,x-5,y-5,w+10,h+10,cut+4);
-    slab(c,'#c3aa7e',x-2,y-2,w+4,h+4,cut+2);
-    slab(c,ink,x-1,y-1,w+2,h+2,cut);
-    slab(c,'#323344',x,y,w,h,cut);
-    if(trail>hp)slab(c,'#ffe7bc',x,y,track*trail+cut,h,cut);
-    if(hp>0) {
-      const tone=grad(c,y,h,teamLight[s],teamColor[s],s?'#0793ba':'#c32533');
-      slab(c,tone,x,y,edge+cut,h,cut);
-      slab(c,'#ffffff62',x+cut-1,y,edge+1,2,1);
-      slab(c,'#ffffff21',x+cut-4,y+2,edge+3,6,3);
-      slab(c,'#07091934',x,y+h-4,edge+2,4,2);
-      if(hp<.25)for(let i=0;i+5<edge;i+=14)slab(c,'#170e2a55',x+i,y,cut+5,h,cut);
-      slab(c,'#fff7dc',x+edge-min(3,edge),y,cut+min(3,edge),h,cut);
-    }
-    for(let i=1;i<10;i++){
-      const x1=x+track*i/10;
-      if(i===5)slab(c,'#06091e85',x1,y,cut+1.8,h,cut);
-      else slab(c,'#090f2966',x1,y+h-8,5,8,3);
-    }
+  // Vida e guarda usam as mesmas cores dos dois lados. Vermelho e ciano
+  // identificam os jogadores nos retratos, nas cargas e nos dois indicadores.
+  function health(c,hp,trail){
+    slab(c,ink,152,69,587,46,25);
+    slab(c,cream,155,72,581,40,22);
+    slab(c,ink,157,74,575,36,20);
+    const fill=(amount,color)=>{
+      if(amount>0)slab(c,color,165,79,545*cap(amount)+14,26,14);
+    };
+    fill(1,'#451528');
+    if(trail>hp)fill(trail,'#ff7054');
+    fill(hp,hp<.2?'#ff723e':'#ffbc31');
+    if(hp>0)slab(c,'#ffe887',178,79,545*hp+1,3,1);
   }
+  const real=f=>V.idLutador?.(f)??f.id;
   function lineup(c,hud,game,s) {
-    const f=game.fight, a=f.active(s), r=V.roster[a.id];
+    const f=game.fight, a=f.active(s), r=V.roster[real(a)];
     const color=teamColor[s],side=game.sideLabel(s);
     const t=(v,x,y,n,opts={})=>text(c,v,x,y,n,{flip:s,...opts});
     const reserves=f.reserves(s), allyOut=f.assists.some(a=>a.side===s);
-    // Chanfros das duas alas seguem a abertura do emblema central.
-    poly(c,V.prefs.contrast?ink:'#090f20ec',60,22,738,22,704,94,59,94);
-    poly(c,bronze,102,21,736,21,734,23,104,23);
-    poly(c,color,129,21,340,21,320,25,128,25);
-    slab(c,color,141,28,76,28,8);
-    t(side,180,43,19,{center:true,color:ink,w:48});
-    t(r.name.toUpperCase(),226,43,34,{title:true,w:167});
-    if(V.prefs.simple[s]&&side!=='CPU')t('SIMPLES',392,43,15,{color:teamLight[s],w:82});
-    t(a.hp+' / '+a.maxHp,696,44,21,{end:true,w:164,color:cream});
-    health(c,145,62,567,25,cap(a.hp/a.maxHp),hud.trails[s]?.value??a.hp/a.maxHp,s);
-    // Retratos e brasões conservam o sentido do olhar no espelho.
-    slab(c,ink,16,14,144,117,24);
-    slab(c,grad(c,17,111,'#fff8df','#c99d65','#ffe6a7'),20,17,136,111,22);
-    slab(c,ink,23,20,130,105,21);
-    face(c,hud.atlas,a.id,25,22,125,101,20,!a.hp);
-    poly(c,color,18,130,21,119,72,119,84,124,130,124,127,130);
-    poly(c,cream,25,20,38,20,26,73,14,89);
-    poly(c,color,25,20,34,20,22,73,14,82);
-    poly(c,cream,38,124,77,124,87,127,44,127);
+    const simple=V.prefs.simple[s]&&side!=='CPU';
+    const detailed=f.practice||V.prefs.assistHints||V.prefs.contrast;
+    const width=detailed?475:280;
+    slab(c,ink,152,22,width+6,52,23);
+    slab(c,cream,155,25,width,47,21);
+    slab(c,ink,157,27,width-6,43,19);
+    slab(c,color,164,30,97,37,17);
+    t(side,219,50,28,{title:true,center:true,color:ink,w:51});
+    t(r.name.toUpperCase(),267,50,39,{title:true,w:simple&&!detailed?83:133});
+    if(simple)t('SIMPLES',detailed?402:355,50,15,{color:teamLight[s],w:61});
+    if(detailed)t(a.hp+' / '+a.maxHp,592,50,20,{end:true,w:120});
+    // O primeiro ponto indica o custo do Super, o segundo o da Convergência.
+    const moves=V.moves[real(a)],energy=f.teams[s].energy;
+    for(let j=0;j<2;j++){
+      const ready=energy>=(j?moves.team:moves.super).cost;
+      c.beginPath();c.arc(674+33*j,49,11,0,2*Math.PI);
+      c.fillStyle=ready?color:ink;c.fill();
+      c.strokeStyle=ink;c.lineWidth=6;c.stroke();
+      c.strokeStyle=cream;c.lineWidth=2;c.stroke();
+    }
+    health(c,cap(a.hp/a.maxHp),hud.trails[s]?.value??a.hp/a.maxHp);
+    slab(c,ink,12,22,180,123,48);
+    slab(c,cream,16,25,172,117,46);
+    slab(c,ink,20,28,164,111,44);
+    face(c,hud.atlas,real(a),24,31,156,105,42,!a.hp);
     for(let i=0;i<reserves.length;i++) {
-      const ally=reserves[i],x=139+i*239,ready=ally.hp>0&&!ally.cd&&!allyOut;
+      const ally=reserves[i],x=146+i*184,ready=ally.hp>0&&!ally.cd&&!allyOut;
       const hp=cap(ally.hp/ally.maxHp);
       const key=side==='CPU'?'A'+(i+1):bind(game,s,i?'a2':'a1');
-      slab(c,ink,x-8,117,242,44,9);
-      slab(c,ready?color:'#59657e',x-6,119,55,40,8);
-      face(c,hud.atlas,ally.id,x-4,121,51,36,7,!ally.hp);
-      t(V.roster[ally.id].name.toUpperCase(),52+x,133,17,{color:ally.hp?cream:'#b1bacd',w:72});
-      if(!ally.hp)t('FORA',x+215,133,15,{end:true,color:'#bfc8d6',w:80});
-      else if(!ready)t(ally.cd?sec(ally.cd):'AGUARDE',x+215,133,15,{end:true,color:teamLight[s],w:84});
-      else {
-        t('APOIO',x+175,133,13,{end:true,color:teamLight[s],w:48});
-        slab(c,color,x+181,122,41,21,5);
-        t(key,201+x,133,16,{center:true,color:ink,w:33});
+      slab(c,ink,x,137,184,26,9);
+      face(c,hud.atlas,real(ally),x+5,138,34,24,6,!ally.hp);
+      t(V.roster[real(ally)].name.toUpperCase(),x+43,148,15,{color:ally.hp?cream:'#b1bacd',w:62});
+      if(ready){
+        slab(c,color,x+129,139,42,17,5);
+        t(key,x+150,148,15,{center:true,color:ink,w:32});
+      }else{
+        const label=!ally.hp?'FORA':ally.cd?sec(ally.cd):'AGUARDE';
+        t(label,x+168,148,14,{end:true,color:teamLight[s],w:61});
       }
-      slab(c,'#3e485e',x+49,147,169,8,3);
-      if(ally.hp)slab(c,ready?color:teamLight[s],x+49,147,hp*166+3,8,3);
+      slab(c,'#3e485e',x+42,157,125,4,2);
+      if(ally.hp)slab(c,ready?color:teamLight[s],x+42,157,hp*123+2,4,2);
     }
   }
   function guardMeter(c,game,s){
@@ -141,17 +137,15 @@
     const t=(v,x,y,n,opts={})=>text(c,v,x,y,n,{flip:s,...opts});
     const a=cap(d.guarda/100),broken=f.state==='stagger';
     const color=broken?'#ff7754':d.resposta?mint:a<.31?'#ff895e':a<.55?gold:'#9feeff';
-    slab(c,'#080d1df2',134,91,406,25,8);
-    poly(c,color,151,98,158,96,165,98,164,106,158,111,152,106);
-    poly(c,ink,154,100,158,99,162,100,161,105,158,108,155,105);
-    t(broken?'QUEBRA':'GUARDA',171,104,14,{color,w:60});
-    const base=240,size=226;
-    for(let i=0;i<4;i++){
-      const x=base+size*i/4,n=cap(a*4-i);
-      slab(c,'#41465b',x,99,size/4+1,8,3);
-      if(n)slab(c,color,x,99,(size/4-2)*n+3,8,3);
+    const detail=broken||game.fight.practice||V.prefs.contrast||a<.99;
+    slab(c,ink,156,113,457,24,14);
+    slab(c,'#3b4057',169,119,428,11,7);
+    if(a)slab(c,color,169,119,421*a+7,11,7);
+    if(detail){
+      slab(c,ink,576,113,133,24,14);
+      t(broken?'QUEBRA':'GUARDA',594,126,14,{color,w:59});
+      t(broken?f.remaining+' q':ceil(d.guarda),688,126,15,{color,w:32,end:true});
     }
-    t(broken?f.remaining+' q':ceil(d.guarda),514,104,15,{color,w:36,end:true});
   }
   function defenseHint(c,game,s){
     const fight=game.fight,f=fight.active(s),d=f.defesa,team=fight.teams[s];
@@ -170,83 +164,65 @@
       t(keys,x+69,y+16,16,{color:ink,center:true,w:109});
       t(label,x+151,y+16,18,{title:true,color:cream,w:168});
       if(cost)t('×'+cost,x+369,y+16,19,{title:true,color:gold,end:true,w:44});
-      if(d.resposta)slab(c,mint,x+143,y+27,Math.max(3,233*cap(d.resposta/17)),2,1);
+      if(d.resposta){
+        const eco=f.id===4&&f.escolaR2?.eco?V.EscolasR2?.info(fight,f):null;
+        slab(c,mint,x+143,y+27,Math.max(3,233*cap(eco?.progress??d.resposta/17)),2,1);
+      }
     }
   }
 
-  // Faixa luminosa restrita aos segmentos completos. Sem filtros de blur.
-  function chargeLight(c,s,levels,tick,fx){
-    if(!levels||!fx)return;
-    const full=levels===V.rules.energyMax,w=levels*84-2;
-    const wave=.5+.5*Math.sin(tick*.107+s*.85);
-    const x=90+((tick*4+s*51)%(w+128))-64;
+  // A faixa de brilho se move só dentro das cargas completas. Ao atualizar
+  // a animação, o recorte evita tocar na moldura, no contador ou nas dicas.
+  function strip(c,s,levels,tick){
+    const n=V.rules.energyMax,step=285/n,full=levels>=n,solid=floor(levels);
+    const color=full?'#ffba38':teamColor[s],fx=V.prefs.effects;
     c.save();
-    c.globalCompositeOperation='lighter';
-    const tint=full?'#ffae32':teamLight[s];
-    for(let i=0;i<4;i++){
-      c.globalAlpha=fx*(.035+wave*.041)*(full?1.55:1);
-      slab(c,tint,90-i*2,822-i*3,w+7+i*4,21+i*6,8+i);
+    path(c,[119,821,404,821,391,846,106,846]);c.clip();
+    box(c,ink,105,820,301,27);
+    for(let i=0;i<n;i++){
+      const x=106+step*i,amount=cap(levels-i);
+      slab(c,s?'#102e3d':'#43162b',x,821,step+9,25,13);
+      if(amount>0)slab(c,color,x,821,(step-4)*amount+13,25,13);
     }
-    c.beginPath();
-    for(let i=0;i<levels;i++){
-      const l=90+84*i;
-      c.moveTo(l+8,822);c.lineTo(l+89,822);c.lineTo(l+81,843);c.lineTo(l,843);c.closePath();
-    }
-    c.clip();
-    for(let j=0;j<5;j++){
-      c.globalAlpha=fx*(.06+j*.023);
-      slab(c,cream,x-42+j*9,820,92-j*17,27,14);
-    }
-    if(full){
-      c.globalAlpha=fx*(.62+.29*wave);
-      for(let i=0;i<16;i++){
-        const px=91+(i*91+tick*(1+i%3))%w,py=825+((i*37+tick*.49)%16);
-        box(c,cream,px,py,i%4?2:6,1.4);
-        if(i%4===0)box(c,cream,px+2,py-2,1.5,5);
+    if(solid&&fx){
+      c.beginPath();
+      for(let i=0;i<solid;i++){
+        const x=106+step*i;
+        c.moveTo(x+13,821);c.lineTo(x+step+9,821);c.lineTo(x+step-4,846);c.lineTo(x,846);c.closePath();
+      }
+      c.clip();
+      const x=45+((tick*4+s*55)%(solid*step+130));
+      c.globalAlpha=fx*(.12+.06*Math.sin(tick*.107+s));
+      box(c,cream,105,821,300,3);
+      slab(c,cream,x,821,66,25,13);
+      slab(c,cream,x+18,821,31,25,13);
+      if(full){
+        c.globalAlpha=fx*.8;
+        for(let i=0;i<12;i++)box(c,cream,107+(i*91+tick*(1+i%3))%285,823+(i*37+tick*.49)%21,4,2);
       }
     }
     c.restore();
-  }
-  // A varredura toca só a parte opaca da barra, sem recompor textos e controles.
-  function strip(c,s,levels,tick,partial){
-    const maxBars=V.rules.energyMax,full=levels>=maxBars,chunk=420/maxBars,color=teamColor[s];
-    if(partial){
-      c.save();c.beginPath();c.rect(106,820,407,25);c.clip();
-      box(c,ink,105,819,409,27);
-    }
-    const fill=grad(c,822,21,cream,full?gold:teamLight[s],full?'#f9a02c':color);
-    for(let i=0;i<maxBars;i++) {
-      const x=90+i*chunk,amount=cap(levels-i);
-      slab(c,'#354056',x,822,chunk+5,21,8);
-      if(amount>0){
-        slab(c,fill,x,822,(chunk-3)*amount+8,21,8);
-        slab(c,'#fffdee6b',x+7,822,(chunk-3)*amount+1,2,1);
-      }
-    }
-    chargeLight(c,s,floor(levels),tick,V.prefs.effects??1);
-    if(partial)c.restore();
   }
   function energy(c,game,s) {
     const f=game.fight,team=f.teams[s],color=teamColor[s];
     const ai=game.sideLabel(s)==='CPU';
     const levels=cap(team.energy,0,V.rules.energyMax),count=floor(levels);
     const maxBars=V.rules.energyMax,full=levels>=maxBars;
-    const moves=V.moves[f.active(s).id],superCost=moves.super.cost,teamCost=moves.team.cost;
+    const moves=V.moves[real(f.active(s))],superCost=moves.super.cost,teamCost=moves.team.cost;
     const t=(v,x,y,n,opts={})=>text(c,v,x,y,n,{flip:s,...opts});
-    slab(c,'#080f20f4',51,817,481,62,14);
-    slab(c,full?champagne:bronze,65,818,463,29,10);
-    slab(c,ink,66,819,460,27,10);
-    strip(c,s,levels,f.frame,false);
-    // O nível continua legível enquanto a barra ainda está incompleta.
-    const shade=full?champagne:color;
-    poly(c,ink,30,807,109,807,92,876,48,887,13,875);
-    poly(c,shade,33,810,105,810,89,874,48,883,17,873);
-    poly(c,ink,36,813,101,813,86,871,48,879,21,870);
-    poly(c,champagne,31,808,80,808,72,812,30,812);
-    t(count,60,848,59,{title:true,center:true,color:full?gold:cream});
     const alive=f.reserves(s).some(a=>a.hp);
-    const canTag=alive&&!team.tagCd&&!f.assists.some(a=>a.side===s);
     const keys=V.prefs.assistHints&&!ai;
+    if(alive||keys||f.practice)slab(c,ink,78,850,449,29,12);
+    slab(c,ink,87,812,332,43,22);
+    slab(c,cream,90,815,324,37,19);
+    slab(c,ink,94,817,316,33,17);
+    strip(c,s,levels,f.frame);
+    slab(c,ink,25,795,108,77,34);
+    slab(c,full?gold:color,29,798,100,71,32);
+    slab(c,ink,35,802,88,63,28);
+    t(count,78,836,57,{title:true,center:true,color:full?gold:cream});
+    if(!alive&&!keys&&!f.practice)return;
+    const canTag=alive&&!team.tagCd&&!f.assists.some(a=>a.side===s);
     const seq=id=>V.Classico.notacao(id,f.active(s).dir===1,game.devices[s]==='pad',s).replaceAll(' ','');
     const superKey=keys?'  '+seq('super'):'';
     const teamKey=keys?'  '+seq('team'):'';
@@ -265,23 +241,15 @@
     const time=infinite?'∞':String(ceil(fight.time)).padStart(2,'0');
     const urgent=!infinite&&fight.time<=10;
     const rim=urgent?'#ff8c58':champagne;
-    // Dois anéis interrompidos formam o eclipse no centro do placar.
-    poly(c,ink,713,16,887,16,861,81,800,112,739,81);
-    poly(c,bronze,719,20,881,20,857,79,800,108,743,79);
-    poly(c,ink,722,22,878,22,855,77,800,105,745,77);
-    poly(c,teamColor[0],719,21,729,21,749,76,741,70);
-    poly(c,teamColor[1],881,21,871,21,851,76,859,70);
-    c.beginPath();c.arc(800,55,51,0,Math.PI*2);
-    c.fillStyle=ink;c.fill();
-    c.lineWidth=2;c.strokeStyle=rim;c.stroke();
-    c.beginPath();c.arc(800,55,46,.06*Math.PI,.94*Math.PI);
-    c.strokeStyle=urgent?'#d84438':bronze;c.lineWidth=1.4;c.stroke();
-    c.beginPath();c.arc(800,55,46,1.06*Math.PI,1.94*Math.PI);
-    c.strokeStyle='#937451';c.lineWidth=1;c.stroke();
-    poly(c,rim,792,104,800,97,808,104,800,112);
-    poly(c,rim,797,10,800,6,803,10,800,14);
-    text(c,time,800,infinite?57:60,infinite?65:63,
-      {center:true,title:!infinite,color:urgent?'#ff7954':cream,w:75});
+    c.beginPath();c.arc(800,81,60,0,Math.PI*2);
+    c.fillStyle=ink;c.fill();c.lineWidth=7;c.strokeStyle=ink;c.stroke();
+    c.lineWidth=2.5;c.strokeStyle=rim;c.stroke();
+    if(!infinite){
+      c.beginPath();c.arc(800,81,56,-Math.PI*.5,-Math.PI*.5+2*Math.PI*cap(fight.time/fight.options.time));
+      c.lineWidth=4;c.strokeStyle=urgent?'#ff553d':'#ffbf35';c.stroke();
+    }
+    text(c,time,800,infinite?80:85,infinite?68:72,
+      {center:true,title:!infinite,color:urgent?'#ff7954':cream,w:84});
   }
   const directions={left:'←',right:'→',up:'↑',down:'↓'};
   const directionKeys=Object.keys(directions);
@@ -324,7 +292,7 @@
     t(label,46,185,18,{w:161});
     t(data,373,185,17,{end:true,w:150,color:teamLight[s]});
     t('Dano '+(combo.damage||0),45,206,17,{w:117,color:gold});
-    t('Acertos '+(combo.hits||0),177,206,17,{w:95});
+    t('Acertos '+((combo.hits+(combo.extra37||0))||0),177,206,17,{w:95});
     t('Rec. '+(hud.recovery[s]||0)+' q',367,206,17,{end:true,w:91});
     const mark=hud.history[s].bounce;
     const badge=mark&&mark.fighter===a&&game.mode==='training'&&f.frame<mark.until?mark.label:'';
@@ -366,12 +334,13 @@
       if(!isChallenge) {
         const dummy=V.dummies?.[game.dummy]||game.dummy;
         const tape=game.tape;
-        const line=tape?.recording?'●  Gravando J1  '+(tape.frames.length/60).toFixed(1).replace('.',',')+' / 6 s    F6  Parar':'F4   Rival  ·  '+dummy+'      F6   Gravar';
-        text(c,line,800,836,20,{center:true,w:465,edge:5,color:tape?.recording?'#ff8763':gold});
+        const camera=V.Cartum?.dupla(game.stage,game.fight)?'    F1   Câmera':'';
+        const line=tape?.recording?'●  Gravando J1  '+(tape.frames.length/60).toFixed(1).replace('.',',')+' / 6 s    F6  Parar':'F4   Rival  ·  '+dummy+camera+'    F6   Gravar    F10   Tecidos';
+        text(c,line,800,836,19,{center:true,w:578,edge:5,color:tape?.recording?'#ff8763':gold});
       }
       const extra=isChallenge?'':'    F7   Colisões';
       text(c,'F2   Reiniciar    F3   Dados'+extra+'    '+key+'   Pausa',800,878,17,{center:true,w:475,edge:4});
-    } else {
+    } else if(V.prefs.assistHints){
       slab(c,'#080f20ea',724,837,152,33,8);
       slab(c,champagne,738,845,10,16,5);slab(c,champagne,746,845,10,16,5);
       text(c,key+'   PAUSA',809,855,16,{center:true,w:98,color:cream});
@@ -381,13 +350,13 @@
     const f=game.fight,combo=f.combo[s],note=hud.notes[s];
     const t=(v,x,y,n,opts={})=>text(c,v,x,y,n,{flip:s,...opts});
     let y=f.practice&&game.info?265:180;
-    if(combo.hits>1&&combo.timer>0){
+    if((combo.hits+(combo.extra37||0))>1&&combo.timer>0){
       c.save();c.globalAlpha*=cap(combo.timer/13);
       const lift=cap((combo.timer-V.rules.comboDisplay+8)/8);
-      const offset=combo.hits>9?137:93;
+      const offset=(combo.hits+(combo.extra37||0))>9?137:93;
       poly(c,'#0b0e20df',31,y+18,offset+174,y+8,offset+158,y+63,25,y+71);
       poly(c,teamColor[s],31,y+68,offset+159,y+61,offset+147,y+65,30,y+73);
-      t(combo.hits,32,y+42,75+lift*9,{title:true,edge:8,color:gold,w:offset-29});
+      t((combo.hits+(combo.extra37||0)),32,y+42,75+lift*9,{title:true,edge:8,color:gold,w:offset-29});
       t('ACERTOS',offset+5,y+29,28,{title:true,w:151});
       t(combo.damage+' DE DANO',offset+5,y+53,16,{w:143,color:champagne});
       c.restore();y+=84;
@@ -465,7 +434,7 @@
     check(hud.atlas?.complete,TOP);check(hud.atlas?.naturalWidth,TOP);
     check(p.large);check(p.contrast);check(p.assistHints);check(p.subtitles,BOTTOM);
     const selo=f.superFreeze;
-    check(selo?.titan&&selo.age<selo.seal?selo.age:-1,MID);
+    check(selo?.titan&&selo.age<selo.seal?selo.age:-1,ALL);
     check(game.mode);check(f.practice);check(game.info);check(p.effects,BOTTOM);
     check(f.options.time===0,TOP);check(ceil(f.time),TOP);
     if(f.practice){
@@ -478,15 +447,19 @@
     }
     for(let s=0;s<2;s++){
       const team=f.teams[s],a=f.active(s),d=a.defesa,combo=f.combo[s];
+      const school=V.EscolasR2?.info(f,a),aviso=game.arena?.avisosR2?.[s];
+      check(school?.text,TOP);check(Math.floor((school?.progress||0)*24),TOP);
+      check(aviso&&aviso.ate>game.arena.tick?aviso.text:'',TOP);
       const map=(game.devices?.[s]??game.device)==='pad'?p.pad:p.keys;
       check(game.sideLabel(s),TOP|BOTTOM);check(p.simple[s],TOP);
       check(a.dir,BOTTOM);
       for(const key of mappedKeys)check(map[s][key]?.[0]);
+      check(floor(team.energy),TOP);
       check(team.energy>=1&&p.effects?f.frame>>1:0,CHARGE);
       check(a);check(team.members.length);check(team.energy,BOTTOM);check(ceil(team.tagCd/6),BOTTOM);
       check(f.assists.some(ally=>ally.side===s),TOP|BOTTOM);
       for(const ally of team.members){
-        check(ally.id,TOP|BOTTOM);check(ally.hp,TOP);check(!!ally.hp,BOTTOM);
+        check(real(ally),TOP|BOTTOM);check(ally.hp,TOP);check(!!ally.hp,BOTTOM);
         check(ally.maxHp,TOP);check(ceil(ally.cd/6),TOP);
       }
       check(hud.trails[s]?.value,TOP);
@@ -495,9 +468,9 @@
       if(p.assistHints&&d){
         check(V.Defesa.recupera(a),BOTTOM);check(V.Defesa.interrompe(f,a),BOTTOM);
       }
-      check(combo.hits,MID);check(combo.damage,MID);
-      check(combo.hits>1?min(13,combo.timer):0,MID);
-      check(combo.hits>1?max(0,combo.timer-V.rules.comboDisplay+8):0,MID);
+      check((combo.hits+(combo.extra37||0)),MID);check(combo.damage,MID);
+      check((combo.hits+(combo.extra37||0))>1?min(13,combo.timer):0,MID);
+      check((combo.hits+(combo.extra37||0))>1?max(0,combo.timer-V.rules.comboDisplay+8):0,MID);
       const note=hud.notes[s],caption=hud.captions[s];
       check(note?.text,MID);check(note?.type,MID);check(note&&min(11,note.life),MID);
       check(caption?.text,BOTTOM);check(caption?.id,BOTTOM);check(caption&&min(12,caption.life),BOTTOM);
@@ -551,23 +524,23 @@
       }
       for(const e of fight.events) {
         const side=defense.has(e.type)?1-e.side:e.side;
-        if(fight.mode==='training' && e.forja && V.roster[e.id] && (e.type==='groundBounce'||e.type==='wallBounce')) {
+        if(fight.mode==='training' && e.forja && V.roster[real(e)] && (e.type==='groundBounce'||e.type==='wallBounce')) {
           const fighter=fight.active(e.side);
           if(fighter.id===e.id)this.history[e.side].bounce={fighter,until:fight.frame+40,label:e.type==='wallBounce'?'PAREDE':'CHÃO'};
         }
         if(e.damage) this.trails[1-e.side].delay=13;
         if(e.ender && e.damage>0) {
-          this.notes[e.side]={type:'hit',text:V.moves[e.id][e.move].name,life:52};
+          this.notes[e.side]={type:'hit',text:V.moves[real(e)][e.move].name,life:52};
         }
         if((e.type==='step'||e.move==='slip') && fight.practice){
           this.lastMove[e.side]=e.text;this.recovery[e.side]=0;
         }
         if(e.text && messages.has(e.type)) {
           const prefix=e.type==='tag'?'Troca  ·  ':e.type==='assist'?'Apoio  ·  ':'';
-          this.notes[side]={type:e.type,text:e.resposta?'Contra-ataque':prefix+(e.type==='assist'?V.roster[e.id].name:e.text),life:51};
+          this.notes[side]={type:e.type,text:e.resposta?'Contra-ataque':prefix+(e.type==='assist'?V.roster[real(e)].name:e.text),life:51};
         }
         if(e.move==='super'&&(e.id===0||e.id===3)&&e.damage>0&&['hit','counter','punish'].includes(e.type)){
-          this.captions[e.side]={id:e.id,text:V.roster[e.id].superName,life:59};
+          this.captions[e.side]={id:e.id,text:V.roster[real(e)].superName,life:59};
         }
         if(e.text && captions.has(e.type)) {
           this.captions[e.side]={id:e.id,text:e.text,life:e.type==='special'?53:77};
@@ -575,14 +548,21 @@
       }
     }
     draw(c,game) {
+      if(V.Cartum?.hide(game)){
+        if(!this.artHidden){c.clearRect(0,0,1600,900);owner.set(c,null);this.artHidden=true}
+        return;
+      }
+      this.artHidden=false;
       const dirty=changes(c,this,game);
       if(!dirty)return;
       const f=game.fight;
       c.save();
-      if(dirty===ALL)c.clearRect(0,0,1600,900);
+      if((dirty&ALL)===ALL)c.clearRect(0,0,1600,900);
       else{
         if(dirty&TOP)c.clearRect(0,0,1600,165);
-        if(dirty&MID)c.clearRect(0,165,1600,570);
+        // O painel de treino e os avisos só ocupam as laterais. Cenas,
+        // alterações de layout e o selo de ativação invalidam o HUD inteiro.
+        if(dirty&MID){c.clearRect(0,165,420,240);c.clearRect(1180,165,420,240)}
         if(dirty&BOTTOM)c.clearRect(0,735,1600,165);
       }
       if(game.intro>84){c.restore();return}
@@ -607,11 +587,23 @@
           defenseHint(c,game,s);
           subtitle(c,this,game,s);
         }else if((dirty&CHARGE)&&f.teams[s].energy>=1){
-          strip(c,s,cap(f.teams[s].energy,0,V.rules.energyMax),f.frame,true);
+          strip(c,s,cap(f.teams[s].energy,0,V.rules.energyMax),f.frame);
         }
         c.restore();
       }
       if(dirty&TOP)timer(c,f);
+      if(dirty&TOP&&game.intro<=0)for(let s=0;s<2;s++){
+        const a=f.active(s),note=game.arena?.avisosR2?.[s],info=V.EscolasR2?.info(f,a);
+        const label=(note&&note.ate>game.arena.tick&&note.text)||info?.text;
+        if(!label||!a.hp||f.winner!==null)continue;
+        const left=f.teams[s].members.length>1?516:164;
+        const x=s?1600-left-226:left,col=V.roster[real(a)].color;
+        c.fillStyle='#071021ed';c.fillRect(x,138,226,25);
+        c.fillStyle=col;c.fillRect(x,138,4,25);
+        if(info)c.fillRect(x+5,160,220*info.progress,3);
+        c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';
+        c.font='bold 16px Segoe UI, Arial';c.fillText(label,x+12,150,205);
+      }
       if(dirty&BOTTOM)controls(c,game);
       if(game.intro>0 && game.intro<=75) {
         const ready=game.intro>18;
