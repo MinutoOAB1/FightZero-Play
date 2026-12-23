@@ -3,13 +3,14 @@
 (()=>{
  'use strict';
  const V=globalThis.V,F=V.Fight.prototype,control=F.control;
+ const passoSael=[.62,.78,.56]; // Arranque, inversão e frenagem na caminhada.
  const profile=V.MobilidadeR2=[
    // arranque, giro, freio, direção no ar, corrida, freio no ar, freio da corrida
    [.69,.57,.31,1.04,.34,.90,.97], // Kairo conserva o embalo.
    [.51,.42,.25,.93,.23,.78,.89], // Nyra desliza e precisa antecipar a parada.
-   [.34,.26,.19,.72,.17,.62,.81], // Orun transfere o peso em três apoios.
+   [...passoSael,.72,.17,.62,.81], // Orun e Endeavor mantêm a corrida e o controle no ar.
    [.93,.86,.61,1.21,.55,1.23,1.13], // Lume corrige rápido no ar.
-   [.62,.78,.56,.98,.35,1.14,1.19], // Sael freia para responder.
+   [...passoSael,.98,.35,1.14,1.19], // Sael freia para responder.
    [.81,.64,.42,1.12,.46,1.02,1.04] // Íon acelera em deslocamentos curtos.
  ];
  const walk=new Set(['idle','guard','walk']);
@@ -28,13 +29,13 @@
    const [initial,turn,stop,air,run,airBrake,runBrake]=profile[f.id],speed=V.roster[V.idLutador(f)].speed;
    const h=this.inputs[s].held||{},dir=+!!h.right-+!!h.left;
    if(f.y>0&&(before==='jump'||before==='fall')&&(f.state==='jump'||f.state==='fall')){
-     const dest=dir*speed*1.2;
+     const dest=dir*V.impulseSpeed(f)*1.2;
      f.vx=approach(v,dest,Math.abs(f.vx-v)*(dir?air:airBrake));
      return;
    }
    if(f.y||f.vy||!walk.has(f.state)||!walk.has(before))return;
    if(f.rupturaRun&&running){
-     f.vx=approach(v,f.vx,speed*run);
+     f.vx=approach(v,f.vx,V.impulseSpeed(f)*run);
    }else if(f.state==='idle'&&f.rupturaBrake&&!dir){
      // No último passo o freio-base encerra a corrida. Não deixar
      // velocidade residual atravessar a passagem para o repouso.

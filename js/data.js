@@ -469,6 +469,8 @@
   };
   // O limite de vida permanece igual nos duelos, nas equipes e no treino.
   // Os golpes básicos mantêm os pontos do treino e consomem menos da barra.
+  // Orun e Endeavor acompanham a passada de Sael sem alterar seus impulsos.
+  const passoSael={speed:5.75,tap:.96};
   V.roster = [
     {
       id:0, name:'Kairo', color:'#ff5034', role:'Pressão', hp:1360,
@@ -490,7 +492,7 @@
     },
     {
       id:2, name:'Orun', color:'#ffb83c', role:'Peso pesado', hp:1450,
-      mobility:1, range:3, difficulty:2, speed:4.15,
+      mobility:1, range:3, difficulty:2, speed:passoSael.speed, impulseSpeed:4.15,
       bio:'Guardião das pedreiras flutuantes, sustenta um povoado sobre as costas da montanha. Fala pouco e luta para impedir a queda das ilhas.',
       quote:'A terra sabe esperar.',
       specials:['Punho de falha','Ombro de basalto','Tremor profundo'],
@@ -508,7 +510,7 @@
     },
     {
       id:4, name:'Sael', color:'#bd8bff', role:'Contra-ataque', hp:1400,
-      mobility:3, range:3, difficulty:4, speed:5.75,
+      mobility:3, range:3, difficulty:4, speed:passoSael.speed,
       bio:'Vigia do arquivo de ecos, ouve nos reflexos a memória de cada golpe. Sereno e metódico, procura a voz que sumiu de sua própria lembrança.',
       quote:'Ouça o silêncio entre os golpes.',
       specials:['Eco inverso','Passo espectral','Espelho vivo'],
@@ -617,9 +619,9 @@
   V.ruptura=[
     {step:'Passo de brasa',   stride:[12,19,20,16,9], run:1.94,entry:8.6,carry:11,brake:2.55,tap:1,   slip:[1,1],      hold:.62},
     {step:'Passo de geada',   stride:[12,16,18,17,9], run:1.90,entry:7.6,carry:9, brake:2.05,tap:.94, slip:[.97,.95],  hold:.60},
-    {step:'Passo de pedra',   stride:[ 9,15,24,21,8], run:1.84,entry:6.3,carry:8, brake:1.58,tap:.79, slip:[.79,.76],  hold:.68},
+    {step:'Passo de pedra',   stride:[ 9,15,24,21,8], run:1.84,entry:6.3,carry:8, brake:1.58,tap:passoSael.tap, slip:[.79,.76],  hold:.68},
     {step:'Passo de vento',   stride:[19,23,21,15,9], run:2.02,entry:9.8,carry:13,brake:3.35,tap:1.10,slip:[1.14,1.19],hold:.54},
-    {step:'Passo de eco',     stride:[11,17,23,17,9], run:1.91,entry:8.2,carry:10,brake:2.65,tap:.96, slip:[1.09,.96], hold:.65},
+    {step:'Passo de eco',     stride:[11,17,23,17,9], run:1.91,entry:8.2,carry:10,brake:2.65,tap:passoSael.tap, slip:[1.09,.96], hold:.65},
     {step:'Passo de faísca',  stride:[17,23,17,13,8], run:1.95,entry:8.5,carry:10,brake:2.71,tap:1.02,slip:[.96,1.06], hold:.58}
   ];
   // Somente golpes diretos e confirmados abrem estas saídas.
@@ -792,11 +794,15 @@
   // O convidado entra no menu ao iniciar o jogo e também pode ser usado
   // diretamente em simulações sem DOM. Nunca substitui a ficha de Orun.
   V.idLutador=item=>typeof item==='number'?item:item?.lutador??item?.id;
+  V.impulseSpeed=f=>{
+    const fighter=V.roster[V.idLutador(f)];
+    return fighter.impulseSpeed??fighter.speed;
+  };
   V.registrarEndeavor=()=>{
     if(V.roster[6])return V.roster[6];
     const c=V.roster[6]={
       id:6,name:'Endeavor',color:'#ff6837',role:'Pressão e alcance',hp:1400,
-      mobility:2,range:4,difficulty:2,speed:4.65,endeavor:true,
+      mobility:2,range:4,difficulty:2,speed:passoSael.speed,impulseSpeed:4.65,endeavor:true,
       bio:'Abre espaço com fios de fogo e avança com um direto explosivo. Se o rival saltar, erga uma cortina de chamas.',
       quote:'Ainda não cheguei ao meu limite.',
       specials:['Hell Spider','Jet Burn','Hell Curtain'],superName:'Prominence Burn',

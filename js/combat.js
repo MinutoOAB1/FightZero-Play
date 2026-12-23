@@ -1017,7 +1017,7 @@
         if (air && (!f.airTech || f.defesa?.aereaUsada)) return false;
         const follow=f.move?.id==='launcher';
         f.vy=air?7:follow?16.5:rules.jump;
-        f.vx=follow?f.dir*5.6:(Number(!!h.right)-Number(!!h.left))*V.roster[lutador(f)].speed;
+        f.vx=follow?f.dir*5.6:(Number(!!h.right)-Number(!!h.left))*V.impulseSpeed(f);
         {
           f.pursuit=chaseMove(f);
           if (f.pursuit) {
@@ -1033,7 +1033,7 @@
         setState(f,'jump');
       } else if (id==='dash') {
         const back=cmd.dash!==f.dir;
-        f.vx=cmd.dash*V.roster[lutador(f)].speed*(back?1.8:2.27);
+        f.vx=cmd.dash*V.impulseSpeed(f)*(back?1.8:2.27);
         f.backstep=back;
         setState(f,'dash',rules.dash);
         if (back) f.inv=5;
@@ -1152,11 +1152,11 @@
       const profile=V.ruptura[f.id];
       if (f.state==='block') f.low=!!h.down;
       if (free.has(f.state)) {
-        const speed=V.roster[lutador(f)].speed,style=V.footwork[f.id];
+        const style=V.footwork[f.id];
         if (f.y>0 || f.vy>0) {
           if (!f.pursuit && f.state==='jump' && f.t===4 && f.vy>13 && !h.up) f.vy-=style.cut;
           if (!f.pursuit && f.vy<0) f.vy-=style.fall;
-          if (horizontal) f.vx=approach(f.vx,horizontal*speed*1.2,style.steer);
+          if (horizontal) f.vx=approach(f.vx,horizontal*V.impulseSpeed(f)*1.2,style.steer);
           else f.vx=approach(f.vx,0,f.pursuit?0.43:0.24);
           setState(f,f.vy>0?'jump':'fall');
         } else {
@@ -1172,6 +1172,7 @@
           } else if (horizontal||h.down) f.rupturaTap=0;
           // Resposta imediata da Ignição ao caminhar, inverter e soltar.
           // Toques curtos e a saída da corrida conservam os comandos da Ruptura.
+          const speed=run?V.impulseSpeed(f):V.roster[lutador(f)].speed;
           const target=horizontal*speed*(back?0.69:run?profile.run:1);
           f.vx=h.down || stationary ? 0 : f.rupturaTap ?
             f.stepSign*tapCurve[f.rupturaTap--]*profile.tap :
