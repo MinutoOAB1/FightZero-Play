@@ -819,10 +819,10 @@
     // de movimento pertencem ao convidado e têm nomes e valores próprios.
     const m=V.moves[6]={},base=V.moves[2];
     const registrar=(key,name,damage,extra)=>m[key]={...base[key],name,damage,...extra};
-    // Os pés e as versões aéreas conservam os tempos anteriores. Em pé,
-    // os dois socos mantêm a janela ativa e aceleram a saída e o retorno.
+    // Em pé, soco e chute usam a mesma ficha de tempo. A versão aérea
+    // conserva a cadência própria para os dois botões.
     registrar('light','Jab curto',44,{startup:4,recovery:8,stop:4,
-      ritmoChuteOuAr:{startup:6,recovery:10,stop:5}});
+      ritmoAereo:{startup:6,recovery:10,stop:5}});
     registrar('heavy','Cruzado de direita',114,{startup:16,recovery:20});
     registrar('low','Rasteira curta',70,{startup:10,recovery:15});
     registrar('anti','Interceptação alta',96,{startup:9});

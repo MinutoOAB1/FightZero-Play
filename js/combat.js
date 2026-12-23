@@ -197,7 +197,7 @@
   const legs=[
     [[0,1,-4],[5,2,0]],
     [[4,2,-4],[7,3,0]],
-    [[0,2,-4],[2,4,5]],
+    [[0,0,-4],[2,0,5]], // Orun e Endeavor recuperam no tempo do respectivo soco.
     [[0,1,-4],[5,2,0]],
     [[1,1,-4],[4,2,0]],
     [[2,1,-4],[5,3,2]]
@@ -214,7 +214,6 @@
       m.contact=kick?airFeet[id][index]:tier===1?164:104;
       if(kick)m.range+=tier===1?2:6;
     }else if(kick){
-      if(move.ritmoChuteOuAr)Object.assign(m,move.ritmoChuteOuAr);
       const [h0,h1,bottom,top]=kickBoxes[id][index];
       m.labTip=[h0,h1];m.minY=bottom;m.maxY=top;m.contact=h0;
       if(tier===1)m.level='low';
@@ -1136,7 +1135,7 @@
         // A marca de Nyra começa um passo mais cedo ao cancelar de um acerto.
         if (confirmed && f.id===1) move={...move,startup:move.startup-1};
         if (air && jumping[id]) {
-          if(move.ritmoChuteOuAr)move={...move,...move.ritmoChuteOuAr};
+          if(move.ritmoAereo)move={...move,...move.ritmoAereo};
           move={...move,...airMove(f.id,move)};
         }
         if(cmd.family&&!variant)move=labMove(f.id,move,cmd.family,lutador(f));

@@ -110,7 +110,9 @@
   function pause(f,m,result){
     if(fixed.has(m.id))return;
     const rank=finish.has(m.id)?3:light.has(m.id)?0:medium.has(m.id)?1:2;
-    const foot=m.labStrike?.startsWith('K');
+    // O perfil físico 2 é compartilhado por Orun e Endeavor.
+    // Não somar um passo de pausa ao chute quando o soco já define o ritmo.
+    const foot=m.labStrike?.startsWith('K') && f.id!==2;
     const weight=f.id===2?1:f.id===3?-1:0;
     if(result==='break')return clamp(11+rank+weight,10,15);
     if(result==='perfect')return clamp(6+rank+weight,5,8);
