@@ -138,7 +138,7 @@
       this.callback=callback;
       this.down=new Set();this.ignored=new Set();
       this.saltoMantido=false;
-      this.edges=[{},{}];this.turns=[[],[]];this.padCount=0;this.padSides=[];
+      this.roll=[null,null];this.edges=[{},{}];this.turns=[[],[]];this.padCount=0;this.padSides=[];
       addEventListener('keydown',e=>{
         if(e.metaKey||e.altKey&&e.code!=='AltLeft'&&e.code!=='AltRight'||e.ctrlKey&&/^(Key[RLWTN]|Tab)$/.test(e.code))return;
         if(['F5','F11','F12'].includes(e.code))return;
@@ -162,6 +162,15 @@
             const list=this.turns[s];
             if(list.length>=8)list.shift();
             list.push(key);
+          }
+          // Dois toques já soltos no mesmo passo não formam uma projeção.
+          if(key==='light'||key==='kickLight'){
+            const other=key==='light'?'kickLight':'light';
+            if(this.edges[s][other]){
+              const held=(c,pad)=>c!=null&&this.down.has(this.token(c,pad))&&!this.ignored.has(this.token(c,pad));
+              if(!V.prefs.keys[s][other].some(c=>held(c))&&!V.prefs.pad[s][other].some(c=>held(c,s)))
+                this.roll[s]=other;
+            }
           }
           this.edges[s][key]=true; found.push([s,key]);
         }
@@ -200,7 +209,7 @@
     flush({keepDirections=false}={}){
       this.saltoMantido=false;
       this.resumeAfterPoll=this.polling&&keepDirections;
-      this.edges=[{},{}];this.ignored=new Set(this.down);
+      this.roll=[null,null];this.edges=[{},{}];this.ignored=new Set(this.down);
       this.turns=[[],[]];
       if(!keepDirections)return;
       // Recupere apenas o estado físico, sem gerar salto ou duplo toque.
@@ -237,6 +246,7 @@
           delete pressed.a1;delete pressed.a2;
         }
         const frame={held,pressed};
+        if(this.roll[s]){frame.roll=this.roll[s];this.roll[s]=null}
         if(this.turns[s].length){frame.turns=this.turns[s];this.turns[s]=[]}
         return frame;
       });
@@ -259,6 +269,7 @@
       if(!entry || entry.dir===dir)return entry?.frame;
       const mirror=o=>({...o,left:!!o.right,right:!!o.left});
       const frame={held:mirror(entry.frame.held),pressed:mirror(entry.frame.pressed)};
+      if(entry.frame.roll)frame.roll=entry.frame.roll;
       if(entry.frame.turns)frame.turns=entry.frame.turns.map(k=>k==='left'?'right':k==='right'?'left':k);
       return frame;
     }

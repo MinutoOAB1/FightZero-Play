@@ -373,6 +373,46 @@
     const distance=move.push*travel(.86,ticks);
     return distance/travel(drag,ticks);
   };
+  // O contador do HUD sobrevive à reação. A confirmação real exige o mesmo
+  // lutador, o mesmo alvo e o último golpe direto ainda em reação no chão.
+  function confirmado(g,f,d,parede=false){
+    const r=d.recoil;
+    const rebate=parede&&r?.kind==='rebound'&&d.airHits<rules.maxAirHits;
+    return !f.y&&(rebate||!d.y&&!d.vy)&&d.hp&&!d.inv&&d.state==='hit'&&d.chain&&d.chain<rules.maxHits&&
+      r?.side===f.side&&r.source===f.id&&r.actor===lutador(f)&&r.direct&&(rebate||r.kind==='hit'||r.kind==='wall')&&
+      g.combo[f.side].hits===d.chain;
+  }
+  function ligar(g,f,d,move,paid){
+    if(move.air||move.reversao||!confirmado(g,f,d))return;
+    const r=d.recoil,prev=r.move,id=move.id;
+    const light=prev==='light'&&(d.chain===1||d.chain===2&&r.mixed);
+    const normal=light||prev==='heavy'&&d.chain<=4;
+    if(!paid&&(!normal||g.frame-r.born>rules.confirmFrames))return;
+    const previous=g.combo[f.side].lastLight;
+    const alternate=light&&d.chain===1&&previous&&id==='light'&&
+      move.labStrike===(previous==='P1'?'K1':'P1');
+    if(!paid&&!alternate&&!(specials.has(id)||light&&(id==='heavy'||id==='launcher')))return;
+    if(!paid&&prev==='heavy'&&!f.landed)return;
+    if(f.move&&(!f.landed||f.move.id!==prev))return;
+    if(move.type==='counter'||move.type==='trap')return;
+    // A folga só nasce no início da continuação. Nunca renovar a reação em
+    // um terceiro fraco, num bloqueio ou ao apertar um comando impossível.
+    const gap=(d.x-f.x)*f.dir;
+    if(gap<0||gap>Math.min(320,move.range+move.drive*move.startup))return;
+    const flight=ranged.has(move.type)?Math.ceil(Math.max(0,gap-90)/move.speed):0;
+    const extra=Math.max(0,move.startup+2+flight-d.remaining);
+    d.remaining+=extra;
+    r.duration+=extra;
+  }
+  // Um único próximo acerto pode guardar uma continuação. Fila de duas
+  // posições, sem reexecutar séries ao soltar a guarda ou errar o alvo.
+  function segue(f,first,next){
+    const a=first.variant||first.id,b=next.variant||next.id;
+    if(a==='light'&&b==='light')return first.family&&next.family&&first.family!==next.family;
+    if(a==='light'&&(b==='knee'||b==='heavy'||b==='launcher'))return true;
+    if(!next.classic||!specials.has(b))return false;
+    return a==='light'||a==='heavy'||a==='knee'||V.ligacoes[lutador(f)][a]===b;
+  }
   // Só há ajuste se a reação veio do golpe que está sendo cancelado.
   // Limitar o recuo ao alcance disponível, sem puxar ou teleportar o rival.
   function followup(f,d,move){
@@ -753,6 +793,12 @@
     // Borda de botão, não repetição automática. Os comandos sobrevivem à pausa de impacto.
     read(s,input) {
       const p=input.pressed || {}, h={...input.held,...p};
+      if(input.roll&&p.light&&p.kickLight){
+        const first=input.roll,second=first==='light'?'kickLight':'light';
+        this.read(s,{held:{...h,[second]:false},pressed:{...p,[second]:false},turns:input.turns});
+        this.read(s,{held:{...h,[first]:false},pressed:{[second]:true},rolled:true});
+        return;
+      }
       const team=this.teams[s], f=this.active(s), last=team.last;
       if(f.state==='activation')return;
       if(p.sol && f.id===2&&!f.endeavor){
@@ -787,7 +833,7 @@
       else if (f.defesa && f.state==='block' && chord('heavy','kickHeavy')) id='reversal';
       else if (f.defesa && f.state==='hit' && chord('light','heavy')) id='burst';
       // Um botão mantido do acerto anterior não abre uma nova projeção.
-      else if (chord('light','kickLight') && !(duel && f.landed && !(p.light&&p.kickLight))) id='throw';
+      else if (p.light&&p.kickLight) id='throw';
       else if (duel && p.end) id='end';
       else if (duel && pair('light')) id='step';
       else if (p.special) id=h.down?'skill':h[front]?'rush':'special';
@@ -827,6 +873,14 @@
           team.queued={id:'jump',life:rules.attackBuffer,after:next}; return;
         }
       }
+      const prior=team.queued;
+      if(!f.y&&prior&&(input.rolled||duel)&&segue(f,prior,next)){
+        // Não trocar o chute ainda pendente pela habilidade seguinte.
+        if(!prior.follow||next.classic)prior.follow=next;
+        return;
+      }
+      if(duel&&!f.y&&!f.move.air&&!f.landed&&f.phase==='startup'&&
+         segue(f,{id:f.move.id,family:f.move.labStrike?.[0]},next))next.waitFor=f.move;
       team.queued=next;
     }
     advance(f) {
@@ -882,7 +936,10 @@
       if (a==='axe' && f.y>0) return ['light','heavy','special'].includes(id);
       // O leve confirmado pode ir direto ao forte ou ao lançador.
       if(a==='light'&&!f.move.air&&(['heavy','launcher','low'].includes(id)||specials.has(id)))return true;
-      if (a==='light' && id==='rush') return true;
+      // Um forte no chão abre os poderes das sete fichas. Preserve as
+      // rotas próprias fora desta janela, inclusive as rotas aéreas.
+      if(a==='heavy'&&!f.move.air&&specials.has(id)&&V.recursos?.equilibrio!==false&&
+         confirmado(this,f,this.active(1-f.side)))return true;
       return V.roster[lutador(f)].cancels.includes(a+'>'+id);
     }
     call(f,cmd) {
@@ -1014,7 +1071,15 @@
       const mix=id==='light'&&f.move?.id==='light'&&f.landed&&!f.y&&!f.move.air&&
         !f.move.reversao&&cmd.family&&f.move.labStrike===(cmd.family==='P'?'K1':'P1')&&
         this.combo[s].moves.at(-2)!=='light'&&f.t<=cancelDeadline(f.move);
-      if (!fromDash && !free.has(f.state) && !mix && !this.canCancel(f,id)) return false;
+      const target=this.active(1-s);
+      const paid=cmd.classic&&f.move&&V.ligacoes[lutador(f)][f.move.id]===id&&
+        f.state==='attack'&&f.landed&&!f.move.reversao&&!f.move.air&&!f.move.ender&&
+        f.t<=cancelDeadline(f.move)&&confirmado(this,f,target,true)&&target.recoil.move===f.move.id;
+      if(paid){
+        if(this.combo[s].saidaR2){this.error(f,'Uma ligação por combo');return true}
+        if(team.energy<1){this.error(f,'Ligação exige 1 nível');return true}
+      }
+      if (!fromDash && !free.has(f.state) && !mix && !paid && !this.canCancel(f,id)) return false;
       const air=f.y>0;
       if (air && ['dash','tag','throw','grab','launcher','anti','low','rush','skill'].includes(id)) return false;
       if (id==='tag') {
@@ -1068,7 +1133,13 @@
         if(V.recursos?.equilibrio&&f.id===5&&move.type==='trap'&&id==='rush'&&!air&&
            free.has(f.state)&&this.active(1-s).state!=='hit')move={...move,recovery:move.recovery-4};
         this.addMeter(s,-move.cost);
-        if(f.landed)move=followup(f,this.active(1-s),move);
+        if(paid){
+          this.combo[s].saidaR2=true;
+          this.addMeter(s,-1);
+          this.emit('freioR2',f,f.move.id,'Ligação · '+move.name,{energia:team.energy,custo:1,origem:f.move.id,destino:id});
+        }
+        ligar(this,f,target,move,paid);
+        if(f.landed)move=followup(f,target,move);
         f.linked=false;
         f.vx=air ? f.vx*(jumping[id]||id==='axe'?style.carry:0.68) : 0;
         const prev=f.landed && f.move && forjaStrike(f.move) && forjaStrike(move)?f.move.id:'';
@@ -1141,7 +1212,15 @@
       const q=team.queued;
       if (q) {
         // O Estopim é arbitrado para os dois jogadores antes da física.
-        if (q.id!=='estopim' && this.perform(f,q,h)) team.queued=q.after||null;
+        if(q.waitFor&&(f.move!==q.waitFor||f.spent&&!f.landed||f.phase==='recovery'&&!f.landed)){
+          team.queued=null;
+        }else if(q.waitFor&&!f.landed){
+          // A continuação expira com o golpe que a originou, não no preparo.
+        }else if (q.id!=='estopim' && this.perform(f,q,h)) {
+          team.queued=q.after||null;
+          if(q.follow&&f.state==='attack'&&f.t===0&&f.move?.id===(q.variant||q.id))
+            team.queued={...q.follow,waitFor:f.move};
+        }
         else if (--q.life<=0) {
           team.queued=null;
           this.inspector?.expired(s,q,this.frame);
@@ -1713,8 +1792,12 @@
       if (forja && !breaker && d.hp) {
         // Duas entradas leves encurtam a reação e impedem novas repetições.
         const doubleJab=m.id==='light' && !m.air && combo.moves[combo.hits-2]==='light';
-        if (doubleJab)
-          d.remaining=Math.min(14,d.remaining);
+        // A trava de repetição vale também para P1/K1. Só a troca de
+        // família habilita a folga seletiva de uma continuação distinta.
+        const direct=followThrough&&this.active(s)===f&&!m.air&&!m.reversao;
+        const mixed=doubleJab&&direct&&combo.lastLight&&m.labStrike&&combo.lastLight!==m.labStrike;
+        combo.lastLight=direct&&m.id==='light'?m.labStrike:null;
+        if (doubleJab)d.remaining=Math.min(14,d.remaining);
         // O forte agora permite ao Punho de brasa acertar um passo antes no
         // extremo do alcance. Conserva a mesma janela para confirmar o super.
         if (f.id===0 && m.id==='special' && !m.air && combo.moves[combo.hits-2]==='heavy') d.remaining++;
@@ -1722,7 +1805,7 @@
           m.id===V.footwork[f.id].wall && !combo.wall?'wall':'hit';
         const drag=m.air ? .86 : (groundDrag[m.id]??.86);
         if (!m.air && !d.y && !d.vy && drag!==.86) d.vx=dir*groundSpeed(m,drag);
-        d.recoil={kind,doubleJab,source:f.id,move:m.id,side:s,dir,weight:m.stop,age:0,zone:point.zone,tier:point.tier,
+        d.recoil={kind,doubleJab,mixed,actor:lutador(f),direct,source:f.id,move:m.id,side:s,dir,weight:m.stop,age:0,zone:point.zone,tier:point.tier,
           duration:d.remaining,born:this.frame,hold:point.stop,drag,pickup};
         if (m.ender) {
           d.vy=m.air?-descent[f.id]:m.launch;

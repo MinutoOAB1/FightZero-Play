@@ -908,8 +908,9 @@ section.setup{position:absolute;left:80px;top:202px;width:554px}
 .cmd-cols>div{grid-template-columns:59% 22% 19%;padding:0 17px;font-size:21px}
 .cmd-split:has(.cmd-cols>div:nth-child(9)) .cmd-cols>div:not(:first-child){height:54px}
 .cmd-head,.cmd-cols>div:first-child{height:43px;background:#0b1423;color:#96acc9;font:700 16px var(--sans);letter-spacing:.095em;text-transform:uppercase}
-.cmd-routes{margin-top:16px}
-.cmd-routes>div{display:flex;padding:0 24px;align-items:center;background:#101a2ddd;border-bottom:1px solid #2c394f;height:39px;font-size:21px}
+.cmd-routes{margin-top:10px}
+.cmd-guide .cmd-body:has(.cmd-chain:nth-child(9)) .cmd-chain:not(.cmd-head){height:53px}
+.cmd-routes>div{display:flex;padding:0 24px;align-items:center;background:#101a2ddd;border-bottom:1px solid #2c394f;height:30px;font-size:20px}
 .cmd-routes span{width:25%;color:#bed3e8}
 .cmd-routes i{color:#a9d3df}
 .cmd-hint{font:500 21px/1.42 var(--sans);color:#beccdf;margin:14px 6px 6px}

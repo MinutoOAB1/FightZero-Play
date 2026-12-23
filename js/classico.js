@@ -76,9 +76,9 @@
      if(p.left||l&&!(t.dir&2))lateral('left');
      if(p.right||r&&!(t.dir&4))lateral('right');
    }
-   // Soltar baixo e trás de uma guarda baixa estática não deixa um giro
-   // armado para o próximo soco. Preserve arcos e toques no mesmo passo.
-   if(t.corner&&!mask&&a.length>=2&&b.at(-1)===b.at(-2)&&now-t.last>=3)
+   // Baixo e lateral iniciados juntos e mantidos formam guarda estática.
+   // Um passo anterior solto não a transforma em giro. Preserve o giro duplo.
+   if(t.corner&&a.length>=2&&b.at(-1)===b.at(-2)&&now-t.last>=3&&giro(t,now).length!==6)
      a.length=b.length=0;
    // Deslizar da diagonal para a lateral termina o gesto sem nova borda.
    if(t.corner&&!down&&(l||r)&&((t.dir&6)===(mask&6))&&a.at(-1)!==2)t.last=now;

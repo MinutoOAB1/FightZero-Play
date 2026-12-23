@@ -459,7 +459,7 @@
     energyMax:6, energyStart:1, specialCost:3, tagCost:1, tagCd:240, assistCd:330,
     perfect:4, buffer:7, chord:4, doubleTap:12, dash:12, airTech:12,
     // Passos úteis. A fila não envelhece na pausa de impacto.
-    attackBuffer:9, landingBuffer:12, cancelRecovery:9, branchRecovery:8,
+    attackBuffer:9, confirmFrames:16, landingBuffer:12, cancelRecovery:9, branchRecovery:8,
     maxHits:10, maxAirHits:4, scaling:0.86, minScaling:0.26, specialFloor:0.55, comboDisplay:90,
     // Martelo do Titã. Pausa e clarão em passos de 60 Hz, intensidade de 0 a 1.
     titan:{freeze:32,flash:8,intensity:.84},
@@ -552,6 +552,12 @@
     [['Toque de ar',3,3,8,153,42],['Giro leve',6,4,10,184,67],['Calcanhar de vento',12,4,15,215,106]],
     [['Palma vazia',5,3,9,173,44],['Dobra do eco',8,5,12,208,74],['Sino violeta',15,5,19,246,115]],
     [['Chispa',5,3,10,179,43],['Arco voltaico',9,5,12,222,72],['Rotor de plasma',15,6,19,260,107]]
+  ];
+  // Uma ligação por combo, com o mesmo orçamento da saída paga do Freio.
+  // A ficha e o guia usam os IDs do elenco, inclusive o convidado (6).
+  V.ligacoes = [
+    {special:'skill'}, {rush:'special'}, {rush:'special'},
+    {special:'rush',rush:'skill'}, {rush:'special'}, {skill:'special'}, {special:'rush'}
   ];
   const specials = [
     [
