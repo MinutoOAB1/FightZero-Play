@@ -5,6 +5,7 @@
  const V=globalThis.V,C=V.Cartum,source=C.endeavor28;
  const cap=(n,l,h)=>Math.min(h,Math.max(l,n));
  const at=(frames,t,dur)=>frames[cap(Math.floor(frames.length*t/Math.max(1,dur)),0,frames.length-1)];
+ const levantar=[65,66,67,12];
  const route=(pre,active,end)=>({pre,active,end});
  const strikes={
   P1:route([28,29],[30],[31,28]),
@@ -52,7 +53,11 @@
    if(s==='attack'&&f.move)return attack(f);
    if(s==='block'||s==='parry'||s==='guardLow')return f.low||s==='guardLow'||f.defesa?.low?19:t<4?17:16;
    if(s==='hit'||s==='stagger'||s==='stun'||s==='break'||s==='caught'||s==='grabbed')return f.y>12?63:f.low?61:f.remaining>15||t<3?62:60;
-   if(s==='knockdown'||s==='down'||s==='ko'||s==='dead'||f.hp===0)return f.y>10?63:f.hp===0||f.remaining>9?64:f.remaining>5?65:66;
+   if(s==='knockdown'||s==='down'||s==='ko'||s==='dead'||f.hp===0){
+     const n=V.rules.knockdown.rise;
+     if(f.y>10)return 63;
+     return s!=='knockdown'||!f.hp||f.remaining>n?64:at(levantar,n-f.remaining,n);
+   }
    if(s==='wake'||s==='rise'||s==='getup')return at([65,66,67,12,76],t,t+(f.remaining||5));
    if(s==='win'||s==='victory')return t<15?72:74;
    if(s==='taunt')return at([72,71,73,73,75],t,t+(f.remaining||9));

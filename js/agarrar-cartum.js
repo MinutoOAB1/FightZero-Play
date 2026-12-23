@@ -101,13 +101,20 @@
    if(f.remaining>2)return pose('baixo5');
    return pose(f.id?'folego3':'folego4');
  }
+ const subida=['baixo3','queda1','queda2','queda3','baixo5','baixo1','baixo0'];
+ C.retomada16=function(f){
+   const n=V.rules.knockdown.rise;
+   if(f.remaining>n)return f.t<3?'queda0':'defesa5';
+   return subida[Math.min(subida.length-1,Math.floor((n-f.remaining)*subida.length/n))];
+ };
  function pouso(f){
    // gripStep troca d.dir no contato com o chão. Compensar a inversão
    // até o lutador apoiar a mão e girar de volta à posição de combate.
-   const t=f.t,giro=f.reactionMove==='grab';
+   const giro=f.reactionMove==='grab';
    if(f.state==='ko'||!f.hp)return pose('defesa5',0,0,0,[0,-105],giro);
-   const key=t<4?'queda0':t<7?'defesa5':t<15?'queda1':t<19?'queda2':t<23?'queda3':'baixo0';
-   return pose(key,0,0,0,[0,-105],giro&&t<15);
+   const key=C.retomada16(f);
+   const noChao=key==='queda0'||key==='defesa5'||key==='baixo3'||key==='queda1';
+   return pose(key,0,0,0,[0,-105],giro&&noChao);
  }
  C.grab=function(f,o={}){
    if(!C.on)return null;

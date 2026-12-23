@@ -43,16 +43,15 @@
  const abrir=['ataque0','bloco2','baixo1','baixo5'];
  const descida=[0,1,2,3],escudo=[144,146,147,25],guarda=[144,145,146,24];
  const erguer=[60,0,1,2],soltar=[60,144,146,147];
- const cair=[30,152,153,154,155,107];
- const joelho=['defesa5','baixo3','queda1','queda2','queda3','baixo5','baixo1','baixo0'];
+ const levantar=[152,153,154,155,107];
  function neutro(f){
    const id=f.id,a=f.passada,s=f.state,t=f.t||0,q=atlas(id);
    if(f.entrada14!=null||f.rupturaRun||f.rupturaBrake||f.grip||f.lancamento||f.y>0||f.estopim)return;
    if(s==='knockdown'&&f.hp){
      // Primeiro a queda, então o apoio de braço, joelho e pé.
-     const n=t+(f.remaining||1),pausa=Math.floor(n*.33);
-     if(t<pausa)return q?30:t<2?'queda0':'defesa5';
-     return fase(q?cair:joelho,t-pausa,n-pausa);
+     if(!q)return C.retomada16(f);
+     const n=V.rules.knockdown.rise;
+     return f.remaining>n?30:fase(levantar,n-f.remaining,n);
    }
    if((s==='guard'||s==='walk')&&(a?.move??Math.abs(f.vx)>.03))return;
    if(s==='guard'&&id!==4){

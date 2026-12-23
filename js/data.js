@@ -458,6 +458,8 @@
     width:2000, margin:70, body:92, gravity:0.78, jump:21, maxY:350,
     energyMax:6, energyStart:1, specialCost:3, tagCost:1, tagCd:240, assistCd:330,
     perfect:4, buffer:7, chord:4, doubleTap:12, dash:12, airTech:12,
+    // Passos de 60 Hz desde o chão. A subida já faz parte da duração.
+    knockdown:{normal:32,throw:36,heavy:40,rise:20},
     // Passos úteis. A fila não envelhece na pausa de impacto.
     attackBuffer:9, confirmFrames:16, landingBuffer:12, cancelRecovery:9, branchRecovery:8,
     maxHits:10, maxAirHits:4, scaling:0.86, minScaling:0.26, specialFloor:0.55, comboDisplay:90,

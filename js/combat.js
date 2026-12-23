@@ -10,6 +10,7 @@
   const free = new Set(['idle','walk','guard','guardLow','crouch','jump','fall']);
   const attacking = f => f.state === 'attack' || f.state === 'throw';
   const specials = new Set(['special','rush','skill']);
+  const finalizadores = new Set(['super','link','team','ruin','fallFinish','titan']);
   const ranged = new Set(['shot','pulse','trap']);
   const clamp = (x,a,b) => Math.max(a,Math.min(x,b));
   const duration = m => m.startup + m.active + m.recovery;
@@ -470,7 +471,7 @@
       anti:23,launcher:24,special:21,rush:24,skill:26,super:36,team:42,
       assist:11,alt:12,link:20,ruin:29,fallFinish:26};
     const respostas=new Set(['light','heavy','low','anti','launcher','knee','chisel','axe']);
-    const protegidos=new Set(['throw','super','link','team','ruin','fallFinish','titan']);
+    const protegidos=new Set(['throw',...finalizadores]);
     const aceita=id=>!!V.perfilDefensivo[id];
     function iniciar(f){
       if(aceita(f.id))f.defesa={guarda:100,pausa:0,acao:'',tempo:0,duracao:0,altura:'mid',
@@ -702,6 +703,16 @@
     f.phase = move ? 'startup' : '';
     f.spent = f.landed = false;
     f.low = state === 'guardLow' || state === 'crouch' || move?.id === 'low' || move?.id==='chisel';
+  }
+  // A reação durante o voo não pode consumir a recuperação no chão.
+  // Conservar uma reação já mais longa e a proteção de saída de advance().
+  function derrubar(f,minimo=0) {
+    const tempo=rules.knockdown,id=f.reactionMove;
+    const base=finalizadores.has(id)?tempo.heavy:
+      id==='throw'||id==='grab'?tempo.throw:tempo.normal;
+    const duracao=Math.max(base,minimo);
+    setState(f,'knockdown',duracao);
+    f.inv=duracao;
   }
   function makeFighter(escolha,side) {
     // O id físico orienta colisões, gravidade e as pranchas. A ficha
@@ -1296,9 +1307,8 @@
       if (f.id!==r.source || !f.hp || !d.chain) return false;
       if (floor && r.kind==='bounce') {
         // Na segunda queda só a rasteira ou o arranque podem atingir o rival, por nove quadros.
-        setState(d,'knockdown',24);
-        d.inv=30;
-        d.recoil={...r,kind:'floor',age:0,born:this.frame,hold:0,duration:24};
+        derrubar(d,rules.knockdown.throw);
+        d.recoil={...r,kind:'floor',age:0,born:this.frame,hold:0,duration:d.remaining};
         return true;
       }
       if (floor) {
@@ -1381,6 +1391,9 @@
             this.stop=Math.max(this.stop,5);
             this.emit('seismicFall',owner,'titan','',{x:f.x,y:0});
           }
+          // Se o finalizador esgotou a reação no ar, distinguir a queda
+          // passiva de um salto ou recuperação aérea comandada.
+          const fimAereo=f.state==='fall' && f.airTech && finalizadores.has(f.reactionMove);
           const incomingX=f.vx;
           f.y=f.vy=f.vx=0;
           f.airHits=0;
@@ -1390,10 +1403,9 @@
           if (f.rupturaDodge==='air') { f.remaining=Math.min(f.remaining,3); f.inv=0; }
           if (f.pursuit) f.pursuit=false;
           if (this.rebound(f,true,impactSpeed)) return;
-          if (free.has(f.state)) setState(f,'idle');
-          else if (f.state==='hit' && f.remaining>4) {
-            f.inv=f.remaining+6;
-            setState(f,'knockdown',f.remaining+5);
+          if (free.has(f.state) && !fimAereo) setState(f,'idle');
+          else if (f.hp && (f.state==='hit' || fimAereo)) {
+            derrubar(f,f.remaining+5);
             if(r?.kind==='hit'&&f.hp&&V.recursos?.fisica)
               V.ImpactoR2?.landing(f,impactSpeed,incomingX,this.frame);
           }
@@ -1607,8 +1619,8 @@
         f.grip=d.grip=this.grip=null;
         f.inv=d.inv=0;d.y=0;d.dir=dir;
         this.impact({f,target:d,m:f.move,projectile:false,release:true});
-        setState(d,'knockdown',27);
-        d.vy=0;d.vx=-dir*(orun?6:4);d.inv=27;
+        derrubar(d);
+        d.vy=0;d.vx=-dir*(orun?6:4);
         f.remaining=13;f.phase='recovery';f.t=f.move.startup+f.move.active;
       }
       if(this.inspector)this.inspector.capture(this,[]);
