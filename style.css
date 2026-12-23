@@ -870,7 +870,7 @@ section.setup{position:absolute;left:80px;top:202px;width:554px}
 #lab-six .six-keys>div+div b{color:#70dbff}
 #lab-six span{margin:0 3px 0 8px;font-size:16px;text-transform:uppercase;letter-spacing:.06em}
 #lab-six .six-keys button{width:42px;height:33px;background:#442736;color:#ffb899;border:1px solid #b56850;border-radius:4px;font:700 20px var(--sans);text-align:center}
-#lab-six .six-keys button:nth-of-type(n+4){background:#143545;color:#92efed;border-color:#357e8d}
+#lab-six .six-keys button:nth-of-type(n+3){background:#143545;color:#92efed;border-color:#357e8d}
 #lab-six .six-keys button:is(:hover,.on,:active){color:#110f19;background:#ffe2a0;border-color:#fff}
 #lab-six .six-swap,#lab-six .six-help{padding:0 10px;text-align:center;border-left:1px solid #465169;line-height:1.08;font-size:16px;color:#ffd796}
 #lab-six .six-help{color:#b7e4ff}
@@ -967,7 +967,7 @@ section.setup{position:absolute;left:80px;top:202px;width:554px}
 .fight-keys h2{transform:none;display:flex;justify-content:space-between;align-items:baseline;font-size:33px}
 .fight-keys h2 span{margin-right:6px;font:600 17px var(--sans);color:#bad0ed;letter-spacing:.045em;text-transform:uppercase}
 .fight-keys>div{margin-top:12px}
-.fight-keys>div>div{display:flex;justify-content:space-between;align-items:center;min-height:38px;padding:3px 13px;background:#14203aa3;border-bottom:1px solid #30405d;font:600 20px/1.14 var(--sans)}
+.fight-keys>div>div{display:flex;justify-content:space-between;align-items:center;min-height:32px;padding:2px 13px;background:#14203aa3;border-bottom:1px solid #30405d;font:600 20px/1.14 var(--sans)}
 .fight-keys>div span{flex:0 0 181px}
 .fight-keys b{color:#ffce7e;text-align:right}
 .fight-keys p{font:500 19px/1.29 var(--sans);margin-top:13px}

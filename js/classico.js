@@ -7,18 +7,18 @@
   {code:'236',key:'light',id:'special',where:'Chão ou ar'},
   {code:'236',key:'kickLight',id:'rush',where:'No chão'},
   {code:'214',key:'light',id:'skill',where:'No chão'},
-  {code:'236',key:'medium',id:'original',where:'No chão'},
+  {code:'236',key:'heavy',id:'original',where:'No chão'},
   {code:'214214',key:'heavy',id:'estopim',where:'Chão · 3 níveis',only:0},
   {code:'214',key:'heavy',id:'titan',where:'Chão · 3 níveis',only:2},
   {code:'236236',key:'heavy',id:'super',where:'Super · 3 níveis'},
   {code:'214214',key:'kickHeavy',id:'team',where:'Convergência · 3 níveis'},
-  {code:'236',key:'kickMedium',id:'step',where:'1 nível · uma vez por combo'},
-  {code:'214',key:'medium',id:'ruin',where:'Após 2 acertos no chão'},
-  {code:'214',key:'kickMedium',id:'fallFinish',where:'Após 2 acertos no ar'}
+  {code:'236',key:'kickHeavy',id:'step',where:'1 nível · uma vez por combo'},
+  {code:'214',key:'kickHeavy',id:'ruin',where:'Após 2 acertos no chão'},
+  {code:'214',key:'kickHeavy',id:'fallFinish',where:'Após 2 acertos no ar'}
  ];
  const porId=Object.fromEntries(lista.map(m=>[m.id,m]));
- const strikes=['light','medium','heavy','kickLight','kickMedium','kickHeavy'];
- const motionId=(id,k)=>k==='original'?(id===0?'medium':id===3?'light':'knee'):k==='ruin'||k==='fallFinish'?'end':k;
+ const strikes=['light','heavy','kickLight','kickHeavy'];
+ const motionId=(id,k)=>k==='original'?'knee':k==='ruin'||k==='fallFinish'?'end':k;
  const titulo=(id,k)=>k==='step'?V.ruptura[id].step:V.moves[id][k==='original'?motionId(id,k):k]?.name;
  // No máximo quatro bordas por jogador, inclusive durante a pausa de impacto.
  const curto=18,duplo=34,fecho=7;
@@ -76,6 +76,10 @@
      if(p.left||l&&!(t.dir&2))lateral('left');
      if(p.right||r&&!(t.dir&4))lateral('right');
    }
+   // Soltar baixo e trás de uma guarda baixa estática não deixa um giro
+   // armado para o próximo soco. Preserve arcos e toques no mesmo passo.
+   if(t.corner&&!mask&&a.length>=2&&b.at(-1)===b.at(-2)&&now-t.last>=3)
+     a.length=b.length=0;
    // Deslizar da diagonal para a lateral termina o gesto sem nova borda.
    if(t.corner&&!down&&(l||r)&&((t.dir&6)===(mask&6))&&a.at(-1)!==2)t.last=now;
    t.corner=down&&(l||r);t.dir=mask;
@@ -93,7 +97,7 @@
    }
    a.length=b.length=0;
    if(!code||down&&!l&&!r)return;
-   const m=lista.find(x=>x.key===key&&x.code===code&&(x.only===undefined||x.only===ator));
+   const m=lista.find(x=>x.key===key&&x.code===code&&(x.id!=='fallFinish'||f.y)&&(x.id!=='ruin'||!f.y)&&(x.only===undefined||x.only===ator));
    if(!m)return;
    const id=motionId(ator,m.id);
    if(f.endeavor&&(id==='step'||id==='end'))return;
@@ -102,11 +106,11 @@
    if(id==='step'||id==='end'){
      // As extensões só existem dentro de um combo confirmado.
      if(!f.landed||!f.move||f.move.ender||g.active(1-s).state!=='hit'||(id==='end'&&g.combo[s].hits<2))return;
-     if(id==='step'&&!f.y&&f.move.id==='light')return;
+     if(id==='step'&&!f.y&&f.move.id==='light'&&g.combo[s].hits<2)return;
    }
    // Não deixar os botões de um especial vazarem para uma projeção
    // no início da próxima sequência.
-   team.last.left=team.last.right=team.last.light=team.last.medium=team.last.heavy=team.last.special=-99;
+   team.last.left=team.last.right=team.last.light=team.last.kickLight=team.last.heavy=team.last.kickHeavy=team.last.special=-99;
    return {id,classic:m.id,front};
  }
  function notacao(id,direita,pad=false,side=0){

@@ -47,8 +47,8 @@
     return V.label(map[side][action]?.[0]);
   }
   const commands = {
-    low:['down','medium'],launcher:['down','heavy'],anti:['front','heavy'],
-    throw:['light','medium'],
+    low:['down','kickHeavy'],knee:['front','kickLight'],chisel:['down','light'],axe:['down','kickHeavy'],launcher:['down','heavy'],anti:['front','heavy'],
+    throw:['light','kickLight'],
     jump:['up'],assist:['front','a1'],alt:['down','a1']
   };
   function command(game,side,id) {
@@ -152,10 +152,10 @@
     const t=(v,x,y,n,opts={})=>text(c,v,x,y,n,{flip:s,...opts});
     const key=a=>bind(game,s,a);
     let label='',keys='',cost=0;
-    if(d.resposta){label='CONTRA-ATAQUE';keys=[key('light'),key('medium'),key('heavy')].join(' / ')}
+    if(d.resposta){label='CONTRA-ATAQUE';keys=[key('light'),key('heavy')].join(' / ')}
     else if(V.Defesa.recupera(f)){label='RECUPERAR';keys=key('up')}
     else if(V.Defesa.interrompe(fight,f)&&team.energy>=2){label='INTERROMPER';keys=key('light')+' + '+key('heavy');cost=2}
-    else if(f.state==='block'&&team.energy>=1){label='REVERTER';keys=key('medium')+' + '+key('heavy');cost=1}
+    else if(f.state==='block'&&team.energy>=1){label='REVERTER';keys=key('heavy')+' + '+key('kickHeavy');cost=1}
     if(label){
       const x=118,y=786;
       slab(c,'#07091afa',x,y,396,30,7);
@@ -252,7 +252,7 @@
   }
   const directions={left:'←',right:'→',up:'↑',down:'↓'};
   const directionKeys=Object.keys(directions);
-  const buttons=['light','medium','heavy','kickLight','kickMedium','kickHeavy','tag','a1','a2','grab'];
+  const buttons=['light','heavy','kickLight','kickHeavy','tag','a1','a2','grab'];
   const mappedKeys=[...buttons,'taunt','pause',...directionKeys];
   const phases={startup:'Preparo',active:'Ativo',recovery:'Recuperação'};
   const states = {

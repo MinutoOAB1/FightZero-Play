@@ -102,7 +102,7 @@
         const ceiling=Math.min(d.airHits===2?-.8:-2.8,vy*.65);
         const delta=Math.min(0,ceiling-d.vy);
         d.vy+=delta;
-        if(m.air&&f.landed&&f.move===m&&['light','medium','axe'].includes(m.id))
+        if(m.air&&f.landed&&f.move===m&&['light','axe'].includes(m.id))
           f.vy=Math.max(-9,f.vy+delta);
       }
       return result;

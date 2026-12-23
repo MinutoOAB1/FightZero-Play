@@ -23,7 +23,7 @@
     if(m.id==='light'||m.id==='chisel')return .84;
     if(m.id==='assist'||m.id==='alt'||ranged.has(m.type))return .80;
     if(m.id==='rush')return .89;
-    if(m.id==='medium'||m.id==='low'||m.id==='launcher')return .96;
+    if(m.id==='low'||m.id==='launcher')return .96;
     return 1;
   }
   function escalaDano(combo,m){
@@ -170,78 +170,80 @@
   }
   // A força continua identificando as rotas de combo, custos e janelas.
   // A família fica no comando enfileirado e na instância, nunca em V.moves.
-  const tierNumber={light:1,medium:2,heavy:3};
+  const tierNumber={light:1,heavy:3};
   const labNames=V.labNames={
-    6:{P1:'Jab curto',P2:'Direto de avanço',P3:'Cruzado de direita',K1:'Chute baixo',K2:'Chute frontal',K3:'Chute alto'},
-    1:{P1:'Fio de neve',P2:'Ponta de quartzo',P3:'Gume do inverno',K1:'Geada rasa',K2:'Lança de gelo',K3:'Arco boreal'},
-    2:{P1:'Dorso de rocha',P2:'Aperto tectônico',P3:'Colapso',K1:'Abalo',K2:'Bota de basalto',K3:'Pilar de granito'},
-    4:{P1:'Palma vazia',P2:'Dobra do eco',P3:'Sino violeta',K1:'Sombra rente',K2:'Chute do espelho',K3:'Meia-lua violeta'},
-    5:{P1:'Chispa',P2:'Arco voltaico',P3:'Rotor de plasma',K1:'Fio terra',K2:'Impulso elétrico',K3:'Descarga alta'},
-    0:{P1:'Estalo',P2:'Direto de brasa',P3:'Gancho da forja',
-       K1:'Toque de cinza',K2:'Chute circular',K3:'Martelo solar'},
-    3:{P1:'Jab de brisa',P2:'Direto de vento',P3:'Gancho de tufão',
-       K1:'Fio de brisa',K2:'Giro leve',K3:'Calcanhar de vento'}
+    6:{P1:'Jab curto',P3:'Cruzado de direita',K1:'Chute baixo',K3:'Chute alto'},
+    1:{P1:'Fio de neve',P3:'Gume do inverno',K1:'Geada rasa',K3:'Arco boreal'},
+    2:{P1:'Dorso de rocha',P3:'Colapso',K1:'Abalo',K3:'Pilar de granito'},
+    4:{P1:'Palma vazia',P3:'Sino violeta',K1:'Sombra rente',K3:'Meia-lua violeta'},
+    5:{P1:'Chispa',P3:'Rotor de plasma',K1:'Fio terra',K3:'Descarga alta'},
+    0:{P1:'Estalo',P3:'Gancho da forja',
+       K1:'Toque de cinza',K3:'Martelo solar'},
+    3:{P1:'Jab de brisa',P3:'Gancho de tufão',
+       K1:'Fio de brisa',K3:'Calcanhar de vento'}
   };
-  const kickBoxes={
-    1:[null,[31,36,0,92],[138,139,50,190],[193,183,74,217]],
-    2:[null,[48,52,0,102],[116,118,41,174],[155,151,58,203]],
-    4:[null,[29,36,0,91],[158,155,55,195],[191,183,71,219]],
-    5:[null,[44,48,0,96],[117,116,49,174],[169,164,60,204]],
-    0:[null,[54,44,0,95],[142,139,56,178],[181,175,71,184]],
-    3:[null,[74,65,0,109],[149,107,56,172],[182,112,64,193]]
-  };
-  // Alcance, recolhimento e dano extras. Partida e hitstun seguem a força do golpe.
-  const legs=[
-    [[0,1,-4],[8,2,0],[5,2,0]], [[4,2,-4],[11,3,0],[7,3,0]],
-    [[0,2,-4],[3,3,3],[2,4,5]], [[0,1,-4],[8,2,0],[5,2,0]],
-    [[1,1,-4],[6,1,0],[4,2,0]], [[2,1,-4],[9,2,0],[5,3,2]]
+  // P1/K1 e P3/K3 continuam identificando as lâminas de arte originais.
+  // As duplas de colisão usam apenas os índices 0 (fraco) e 1 (forte).
+  const kickBoxes=[
+    [[54,44,0,95],[181,175,71,184]],
+    [[31,36,0,92],[193,183,74,217]],
+    [[48,52,0,102],[155,151,58,203]],
+    [[74,65,0,109],[182,112,64,193]],
+    [[29,36,0,91],[191,183,71,219]],
+    [[44,48,0,96],[169,164,60,204]]
   ];
-  const airFeet=[[106,132,76],[124,132,55],[100,149,72],[106,132,76],[124,132,156],[124,132,87]];
-  const airMediumHand=[146,165,146,146,174,144];
+  // Alcance, recuperação e dano extras dos chutes.
+  const legs=[
+    [[0,1,-4],[5,2,0]],
+    [[4,2,-4],[7,3,0]],
+    [[0,2,-4],[2,4,5]],
+    [[0,1,-4],[5,2,0]],
+    [[1,1,-4],[4,2,0]],
+    [[2,1,-4],[5,3,2]]
+  ];
+  const airFeet=[[106,76],[124,55],[100,72],[106,76],[124,156],[124,87]];
   V.golpeSeis=labMove;
   function labMove(id,move,family,nome=id){
     if(id===6)id=2;
     const tier=tierNumber[move.id];
     if(!tier||!labNames[id])return move;
-    const labStrike=family+tier,kick=family==='K';
+    const labStrike=family+tier,kick=family==='K',index=tier===1?0:1;
     const m={...move,labStrike,name:labNames[nome][labStrike]+(move.air?' · ar':'')};
     if(move.air){
-      m.contact=kick?airFeet[id][tier-1]:tier===2?airMediumHand[id]:tier===1?164:104;
+      m.contact=kick?airFeet[id][index]:tier===1?164:104;
       if(kick)m.range+=tier===1?2:6;
     }else if(kick){
       if(move.ritmoChuteOuAr)Object.assign(m,move.ritmoChuteOuAr);
-      const [h0,h1,bottom,top]=kickBoxes[id][tier];
+      const [h0,h1,bottom,top]=kickBoxes[id][index];
       m.labTip=[h0,h1];m.minY=bottom;m.maxY=top;m.contact=h0;
       if(tier===1)m.level='low';
-      const [reach,recovery,bonus]=legs[id][tier-1];
+      const [reach,recovery,bonus]=legs[id][index];
       m.range+=reach;m.recovery+=recovery;m.damage+=bonus;
     }else if(id===0||id===3){
-      m.contact=(id===0?[0,170,154,169]:[0,164,153,174])[tier];
+      m.contact=(id===0?[170,169]:[164,174])[index];
     }else m.contact??=150;
     return m;
   }
   const jumping = {
     light: {minY:38,maxY:158,range:166,stun:23,push:2.4},
-    medium:{minY:18,maxY:163,startup:6,stun:25,push:3.3},
     heavy: {minY:-44,maxY:168,startup:9,stun:34,push:4.2}
   };
   function airMove(id,m) {
-    const a=jumping[m.id],heavy=m.id==='heavy',light=m.id==='light';
+    const a=jumping[m.id],light=m.id==='light';
     if (!id) return a;
     // As extensões no ar conservam o alcance e o ritmo de cada lutador.
-    const speed=heavy?[9,10,11,8,9,10][id]:light?m.startup:[6,7,8,5,6,7][id];
+    const speed=light?m.startup:[9,10,11,8,9,10][id];
     return {...a,startup:speed,range:m.range+(light?7:0),stun:a.stun+(id===2?2:0)};
   }
   // Têmpera. O recuo do golpe confirmado usa os passos até a liberação,
   // sem mexer na velocidade de defesa ou em assistências. advance consome o último.
   const pillar={...V.moves[2].titan,pillar:true,damage:235,stun:59,launch:21.5,push:7.4,stop:17,maxY:340};
-  const groundDrag={light:.84,chisel:.84,medium:.86,heavy:.90,low:.86,special:.91};
+  const groundDrag={light:.84,chisel:.84,heavy:.90,low:.86,special:.91};
   // Maestria · par de pontas (x,y) das poses ativas 4 e 5 de cada lutador.
   // Dados locais de corpo.js, arredondados uma vez. A simulação independe
   // da resolução, da presença das imagens e do estilo gráfico escolhido.
   const pontas={
     light:[[119,170,128,181],[154,184,147,175],[149,222,147,161],[132,176,130,155],[127,177,116,200],[115,154,115,137]],
-    medium:[[104,164,116,178],[156,161,150,148],[161,216,155,173],[141,149,137,107],[133,166,121,179],[108,150,102,123]],
     heavy:[[154,208,153,178],[141,186,145,184],[117,67,83,34],[123,182,132,112],[131,179,118,168],[106,163,103,90]],
     low:[[173,15,165,19],[198,28,175,41],[180,36,165,57],[159,21,162,15],[184,24,168,76],[150,30,150,45]],
     anti:[[88,241,129,260],[113,248,66,246],[92,265,58,266],[104,238,122,202],[101,237,-36,231],[73,239,-1,232]],
@@ -249,13 +251,12 @@
     chisel:[[139,107,107,105],[176,132,177,132],[152,127,145,125],[147,74,156,88],[125,140,133,136],[113,113,113,107]],
     knee:[[118,147,120,173],[170,167,155,160],[90,166,101,161],[94,156,96,144],[108,158,109,162],[125,138,120,133]],
     airLight:[[118,163,131,164],[142,185,147,173],[172,195,166,189],[140,173,142,149],[143,173,139,174],[120,171,120,165]],
-    airMedium:[[149,130,171,151],[169,147,178,134],[141,139,139,140],[164,134,147,57],[148,134,151,134],[125,130,124,101]],
     airHeavy:[[138,57,133,33],[141,110,150,66],[149,120,137,110],[142,112,131,110],[140,107,-65,121],[96,84,82,78]],
     axe:[[153,53,150,25],[135,51,130,48],[113,97,103,98],[119,54,127,53],[136,80,131,55],[126,65,119,65]]
   };
-  const virada={light:.59,medium:.47,heavy:.50,low:.54,anti:.34,launcher:.40,
-    airLight:.59,airMedium:.50,airHeavy:.50,chisel:1,knee:.50,axe:.47};
-  const aereo={light:'airLight',medium:'airMedium',heavy:'airHeavy',axe:'axe'};
+  const virada={light:.59,heavy:.50,low:.54,anti:.34,launcher:.40,
+    airLight:.59,airHeavy:.50,chisel:1,knee:.50,axe:.47};
+  const aereo={light:'airLight',heavy:'airHeavy',axe:'axe'};
   // Um só relógio para o recorte desenhado e a área de acerto. Algumas
   // poses levam o braço para trás ao recolher e ficam no ápice até o fim.
   function gesto(id,key,age,active){
@@ -376,6 +377,13 @@
   // Limitar o recuo ao alcance disponível, sem puxar ou teleportar o rival.
   function followup(f,d,move){
     const r=d.recoil,prev=f.move?.id,id=move.id;
+    // O segundo leve corta a repetição aos 14 quadros. Se o jogador já
+    // confirmou o forte, preserve a ligação até o primeiro quadro ativo.
+    if(r?.doubleJab&&r.side===f.side&&r.source===f.id&&prev==='light'&&
+       (id==='heavy'||id==='launcher')&&f.t<=f.move.startup+f.move.active+1&&d.state==='hit'){
+      const extra=Math.max(0,move.startup+2-d.remaining);
+      d.remaining+=extra;r.duration+=extra;
+    }
     if(f.endeavor||!f.landed||r?.source!==f.id||r.side!==f.side||r.move!==prev)return move;
     const launch=f.id===2 && id==='super' && prev==='special';
     const close=(f.id===2 || f.id===4) && id==='special' && prev==='heavy' && !d.y && !f.move.air;
@@ -389,13 +397,11 @@
       }
     }
     if(f.id===3){
-      // Só a entrada de médio/joelhada estende a reação a dois leves.
-      if ((id==='medium'||id==='knee') && r.doubleJab) {
+      // Só a entrada de joelhada estende a reação a dois leves.
+      if (id==='knee' && r.doubleJab) {
         d.remaining++;
         r.duration++;
       }
-      // A joelhada dá dois passos extras para encaixar o Corte de rajada.
-      if (id==='medium' && prev==='knee')return {...move,stun:move.stun+2};
     }
     return move;
   }
@@ -407,23 +413,23 @@
     point.targetHeight=height;
     const targetHeight=pickup?36:m.labStrike?m.contact:m.id==='axe'?m.contact:m.id==='fallFinish'?(m.contact??74):m.air?
       (m.id==='light'?173:m.id==='heavy'?110:134):
-      m.contact??({light:156,medium:126,heavy:177,low:42,launcher:151,anti:171,skill:158,rush:129,special:135}[m.id]??125);
+      m.contact??({light:156,heavy:177,low:42,launcher:151,anti:171,skill:158,rush:129,special:135}[m.id]??125);
     // Altura dentro da interseção real dos volumes, independente do desenho e da guarda.
     point.y=ranged.has(m.type)?clamp(f.y,d.y,d.y+height):pickup?d.y+36:clamp(f.y+targetHeight,Math.max(d.y,f.y+m.minY),Math.min(d.y+height,f.y+m.maxY));
     if(box)superposition(point,box,d);
     const v=(point.y-d.y)/height;
     point.zone=v<.35?'low':v>=.70?'high':'mid';
-    point.tier=m.tier??(m.id==='light'?'light':m.id==='medium'||m.id==='low'?'medium':'heavy');
+    point.tier=m.tier??(m.id==='light'?'light':m.id==='low'?'medium':'heavy');
   }
   // Ascensão · Defesa dos seis lutadores.
   // A guarda pertence ao lutador. Reversão e interrupção pagam pela equipe.
   // Os relógios de defesa contam passos de jogo, excluindo pausa de impacto.
   const Defesa=V.Defesa=(()=>{
     const nivelReversao=1, nivelInterrupcao=2;
-    const guardas={light:9,chisel:10,medium:16,knee:18,heavy:30,axe:22,low:15,
+    const guardas={light:9,chisel:10,knee:18,heavy:30,axe:22,low:15,
       anti:23,launcher:24,special:21,rush:24,skill:26,super:36,team:42,
       assist:11,alt:12,link:20,ruin:29,fallFinish:26};
-    const respostas=new Set(['light','medium','heavy','low','anti','launcher','knee','chisel','axe']);
+    const respostas=new Set(['light','heavy','low','anti','launcher','knee','chisel','axe']);
     const protegidos=new Set(['throw','super','link','team','ruin','fallFinish','titan']);
     const aceita=id=>!!V.perfilDefensivo[id];
     function iniciar(f){
@@ -559,8 +565,8 @@
         return {pressed:{...held},held};
       };
       if(profile==='pressure' && p.landed && p.move && p.t===p.move.startup){
-        if(p.move.id==='light')return tecla('medium');
-        if(p.move.id==='medium')return tecla('heavy');
+        if(p.move.id==='light')return tecla(p.dir>0?'right':'left','kickLight');
+        if(p.move.id==='knee')return tecla('heavy');
       }
       if(!free.has(p.state)||p.y||foe.y||!foe.hp||foe.state==='stagger'||foe.state==='knockdown')return noInput();
       if(Math.abs(foe.x-p.x)>111)
@@ -578,9 +584,9 @@
         return {pressed:{...held},held};
       };
       if(p.state==='block'&&p.t===5&&meter>=1&&perto)
-        return decide(n===2?.27:.11,'medium','heavy');
+        return decide(n===2?.27:.11,'heavy','kickHeavy');
       if(p.state==='parry'&&p.defesa.resposta&&p.t===4&&perto)
-        return decide(n===2?.72:.38,'medium');
+        return decide(n===2?.72:.38,'light');
       if(p.state==='hit'&&p.t===6&&p.chain>=3&&meter>=2&&interrompe(g,p))
         return decide(n===2?.34:.14,'light','heavy');
       if(p.remaining===4&&recupera(p))
@@ -669,7 +675,7 @@
     Defesa.iniciar(f);
     return f;
   }
-  const history = () => ({left:-99,right:-99,light:-99,medium:-99,heavy:-99,special:-99});
+  const history = () => ({left:-99,right:-99,light:-99,kickLight:-99,heavy:-99,kickHeavy:-99,special:-99});
   const freshTeam = (ids,side,practice) => ({
     members:ids.map(id => makeFighter(id,side)),active:0,
     energy:practice ? rules.energyMax : rules.energyStart,
@@ -737,8 +743,8 @@
           p.wasBack = true;
           p.backAge = 99;
         } else if (this.dummy === 'attack') {
-          if (Math.abs(p.x-foe.x) > V.moves[lutador(p)].medium.range-10) held[right?'right':'left'] = true;
-          else if (free.has(p.state)) pressed.medium = true;
+          if (Math.abs(p.x-foe.x) > V.moves[lutador(p)].light.range-10) held[right?'right':'left'] = true;
+          else if (free.has(p.state)) pressed.light = true;
         }
         return {held,pressed};
       }
@@ -769,8 +775,8 @@
       const duel=f.state==='attack' && forjaStrike(f.move);
       const pair=k=>p[k]&&p.special || duel && f.landed && team.queued &&
         chord(k,'special') && this.frame-Math.min(last[k],last.special)<=2 &&
-        (team.queued.id===k || k==='medium' && team.queued.variant==='axe' || specials.has(team.queued.id));
-      const foot=labNames[f.id]&&(p.kickHeavy?'heavy':p.kickMedium?'medium':p.kickLight?'light':null);
+        (team.queued.id===k || specials.has(team.queued.id));
+      const foot=labNames[f.id]&&(p.kickHeavy?'heavy':p.kickLight?'light':null);
       let id;
       if (p.grab) id='grab';
       else if (giro) id=giro.id;
@@ -778,17 +784,15 @@
       else if (p.a1 || p.a2) id='call';
       else if (p.team) id='team';
       else if (chord('special','heavy')) id='super';
-      else if (f.defesa && f.state==='block' && chord('medium','heavy')) id='reversal';
+      else if (f.defesa && f.state==='block' && chord('heavy','kickHeavy')) id='reversal';
       else if (f.defesa && f.state==='hit' && chord('light','heavy')) id='burst';
       // Um botão mantido do acerto anterior não abre uma nova projeção.
-      else if (chord('light','medium') && !(duel && f.landed &&
-        (f.move.id==='light'&&!p.light || f.move.id==='medium'&&!p.medium))) id='throw';
-      else if (duel && pair('medium')) id='end';
+      else if (chord('light','kickLight') && !(duel && f.landed && !(p.light&&p.kickLight))) id='throw';
+      else if (duel && p.end) id='end';
       else if (duel && pair('light')) id='step';
       else if (p.special) id=h.down?'skill':h[front]?'rush':'special';
-      else if (foot) id=foot;
+      else if (foot) id=p.kickHeavy&&h.down&&!h.up?'low':foot;
       else if (p.heavy) id=f.y?'heavy':h.down?'launcher':h[front]?'anti':'heavy';
-      else if (p.medium) id=h.down?'low':'medium';
       else if (p.light) id='light';
       else if (p.up) id='jump';
       else if (p.taunt && !!h.left!==!!h.right && !h.down && free.has(f.state)) id='slip';
@@ -804,11 +808,11 @@
       // ainda podem formar a projeção, o passo pago ou uma finalização.
       if (giro&&!p.grab){next.classic=giro.classic;next.front=giro.front;if(id==='knee')next.variant='knee'}
       else if (tierNumber[id]&&labNames[f.id])next.family=foot?'K':'P';
-      if (!h.up&&!foot&&!giro) {
-        if (!f.y && id==='light' && h.down) next.variant='chisel';
-        if (!f.y && id==='medium' && h[front] && !(h.left&&h.right)) next.variant='knee';
-        // Após o forte no ar, baixo + médio continua guardando a rasteira.
-        if (f.y && id==='low' && f.move?.id!=='heavy') next.variant='axe';
+      if(!h.up&&!giro){
+        if(!f.y && id==='light' && !foot && h.down)next.variant='chisel';
+        if(!f.y && id==='light' && foot && h[front] && !h.down && !(h.left&&h.right))next.variant='knee';
+        // Após o forte aéreo, baixo + chute forte continua guardando a rasteira para o pouso.
+        if(f.y && id==='low' && f.move?.id!=='heavy')next.variant='axe';
       }
       if (id==='slip') next.dash=h.right?1:-1;
       {
@@ -856,7 +860,7 @@
       if(id==='estopim')return f.id===0&&!!f.landed&&this.canCancel(f,'super');
       const a=f.move.id;
       if ((id==='super' && ['special','heavy','rush','skill','launcher','anti'].includes(a) ||
-          (id==='throw'||id==='grab') && ['medium','light','low','chisel','knee'].includes(a)) && f.t<=rules.chord && !f.spent) return true;
+          (id==='throw'||id==='grab') && ['light','low','chisel','knee'].includes(a)) && f.t<=rules.chord && !f.spent) return true;
       if (f.landed) {
         if (a==='light' && id==='heavy' && f.move.air && f.y>0 &&
             f.t<=cancelDeadline(f.move)) return true;
@@ -871,13 +875,13 @@
       if (a==='throw'||a==='grab'||a==='team'||a==='super') return false;
       if (['super','team','tag'].includes(id)) return true;
       if (a==='light' && !f.move.air && ['chisel','knee'].includes(id)) return true;
-      if (a==='chisel') return ['knee','medium','heavy','low','rush','special'].includes(id) ||
+      if (a==='chisel') return ['knee','heavy','low','rush','special'].includes(id) ||
         V.roster[lutador(f)].cancels.includes('light>'+id);
-      if (a==='knee') return ['medium','heavy','launcher'].includes(id) || specials.has(id);
+      if (a==='knee') return ['heavy','launcher'].includes(id) || specials.has(id);
       if (a==='light' && f.move.air && id==='axe') return true;
-      if (a==='axe' && f.y>0) return ['medium','heavy','special'].includes(id);
-      if (a==='light' && ['medium','low'].includes(id)) return true;
-      if (a==='medium' && (id==='heavy' || specials.has(id))) return true;
+      if (a==='axe' && f.y>0) return ['light','heavy','special'].includes(id);
+      // O leve confirmado pode ir direto ao forte ou ao lançador.
+      if(a==='light'&&!f.move.air&&(['heavy','launcher','low'].includes(id)||specials.has(id)))return true;
       if (a==='light' && id==='rush') return true;
       return V.roster[lutador(f)].cancels.includes(a+'>'+id);
     }
@@ -946,11 +950,11 @@
           !d.hp || d.state!=='hit' || !d.chain || d.recoil?.source!==f.id ||
           d.recoil.side!==s || d.recoil.move!==m.id || d.inv || combo.hits>=rules.maxHits ||
           f.t>m.startup+m.active+rules.branchRecovery || !!m.air!==air) return true;
-      if (air && !['light','medium','axe'].includes(m.id)) return true;
-      if (!air && !['medium','low','heavy','special','rush','light','chisel','knee'].includes(m.id) &&
+      if (air && !['light','axe'].includes(m.id)) return true;
+      if (!air && !['low','heavy','special','rush','light','chisel','knee'].includes(m.id) &&
           !(f.id===5 && m.id==='skill')) return true;
       if (id==='step') {
-        if (!air && m.id==='light') return true;
+        if (!air && m.id==='light'&&combo.hits<2) return true;
         if (combo.rupturaStep) { this.error(f,'Um passo por combo'); return true; }
         if (team.energy<1) { this.error(f,'Exige 1 nível'); return true; }
         combo.rupturaStep=true;
@@ -972,7 +976,7 @@
       return true;
     }
     perform(f,cmd,h) {
-      if(vedado(f,cmd.id)||vedado(f,cmd.variant))return true;
+      if(cmd.id==='medium'||cmd.id==='kickMedium'||cmd.variant==='medium'||vedado(f,cmd.id)||vedado(f,cmd.variant))return true;
       // A ativação é arbitrada para os dois lados antes da primeira física.
       if(cmd.id==='titan')return false;
       if(cmd.id==='estopim'&&(f.id!==0||f.y||f.vy||f.estopim||this.active(1-f.side).lancamento))return true;
@@ -1005,7 +1009,12 @@
       const style=V.footwork[f.id];
       const fromDash=f.state==='dash' && !f.rupturaDodge && !f.rupturaStep && f.t>=(f.backstep?style.back:style.cancel) &&
         (jumping[id] || variant || specials.has(id) || ['jump','low','launcher','anti','throw','grab','super'].includes(id));
-      if (!fromDash && !free.has(f.state) && !this.canCancel(f,id)) return false;
+      // Uma troca entre soco e chute leves por sequência. Somente no acerto,
+      // sem renovar infinitamente a janela com o mesmo ataque.
+      const mix=id==='light'&&f.move?.id==='light'&&f.landed&&!f.y&&!f.move.air&&
+        !f.move.reversao&&cmd.family&&f.move.labStrike===(cmd.family==='P'?'K1':'P1')&&
+        this.combo[s].moves.at(-2)!=='light'&&f.t<=cancelDeadline(f.move);
+      if (!fromDash && !free.has(f.state) && !mix && !this.canCancel(f,id)) return false;
       const air=f.y>0;
       if (air && ['dash','tag','throw','grab','launcher','anti','low','rush','skill'].includes(id)) return false;
       if (id==='tag') {
@@ -1687,7 +1696,7 @@
       this.emit(counter?'counter':punish?'punish':'hit',f,m.id,
         counter?'Contra-ataque':punish?'Punição':'',{...point,damage});
       const breaker=combo.hits>=rules.maxHits;
-      // Preserva leve → médio e as finalizações. Repetir a mesma força
+      // Preserva fraco → calcanhar e as finalizações. Repetir a mesma força
       // já no segundo contato não volta a levantar a dupla.
       const drop=airHits>0 && (breaker || airHits>=rules.maxAirHits);
       let liftCap=Infinity;
@@ -1702,7 +1711,7 @@
       d.vx=dir*(breaker?18:m.push);
       d.vy=breaker?9:m.launch || (d.y>0 ? Math.max(3.8,initialVy*0.52) : 0);
       if (forja && !breaker && d.hp) {
-        // Dois leves consecutivos encerram a repetição livre, mas permitem o médio.
+        // Duas entradas leves encurtam a reação e impedem novas repetições.
         const doubleJab=m.id==='light' && !m.air && combo.moves[combo.hits-2]==='light';
         if (doubleJab)
           d.remaining=Math.min(14,d.remaining);
@@ -1725,10 +1734,10 @@
           d.remaining=Math.max(30,d.remaining);
         } else if (m.id==='axe') {
           // O golpe mantém a dupla em um arco curto e deixa o rival
-          // ao alcance do médio. A gravidade continua a agir normalmente.
+          // ao alcance do fraco. A gravidade continua a agir normalmente.
           d.vy=m.lift??3.2;
-        } else if (m.air && (m.id==='light'||m.id==='medium')) {
-          d.vy=m.id==='light'?7.6:6.2;
+        } else if (m.air && m.id==='light') {
+          d.vy=7.6;
         } else if (pickup && m.id==='low') d.vy=5.4;
         if (followThrough && m.air && (jumping[m.id]||m.id==='axe'))
           f.vx=dir*Math.min(3,Math.max(0,(d.x-f.x)*dir-rules.body)*0.048);
@@ -1742,7 +1751,7 @@
       // Quem acompanha o golpe recebe a trajetória já limitada do alvo.
       if (forja && followThrough && m.air && !breaker && d.hp) {
         if (m.id==='axe') f.vy=clamp(d.vy+(d.y-f.y)*.065,-4,7);
-        else if (m.id==='light'||m.id==='medium')
+        else if (m.id==='light')
           f.vy=clamp((d.y-f.y)*.058+d.vy-1.2,d.vy>0?1.4:-9,10);
       }
       if (drop) {
@@ -2139,10 +2148,10 @@
         // Bloqueie também entradas de fitas antigas antes de ler os comandos.
         if(this.options.classicOnly&&(!s||external)){
           const p=input.pressed||{},h=input.held||{};
-          if(p.special||p.team||p.sol||h.special||h.team||h.sol||
+          if(p.special||p.team||p.sol||p.end||h.special||h.team||h.sol||
              (p.a1||p.a2)&&!(p.down||h.down)&&!!(p.left||h.left)===!!(p.right||h.right)){
             const clean={...p},held={...h};
-            for(const k of ['special','team','sol']){delete clean[k];delete held[k]}
+            for(const k of ['special','team','sol','end']){delete clean[k];delete held[k]}
             if(!(held.down||clean.down)&&!!(held.left||clean.left)===!!(held.right||clean.right)){
               delete clean.a1;delete clean.a2;
             }

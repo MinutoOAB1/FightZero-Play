@@ -249,7 +249,7 @@
         }
         if(code==='Tab'&&!actions.length){V.GuiaClassico.abrir(this);return}
         if(this.chegada14&&this.intro&&(nav[code]==='ok'||actions.length)){this.intro=0;this.chegada14=false;if(nav[code]==='ok'){this.input.flush();return}}
-        if(this.intro>75&&(nav[code]==='ok'||actions.some(([,a])=>['light','medium','heavy','kickLight','kickMedium','kickHeavy'].includes(a)))){
+        if(this.intro>75&&(nav[code]==='ok'||actions.some(([,a])=>['light','heavy','kickLight','kickHeavy'].includes(a)))){
           this.intro=75;this.input.flush();this.cast.stop();return;
         }
         if(this.mode==='training'&&!actions.length){

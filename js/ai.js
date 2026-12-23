@@ -61,16 +61,16 @@
         if(m.id==='super'&&slot&&team.energy>=moves.link.cost&&this.random()<this.plan.resources)
           return action(hold(slot));
         if(this.random()>=this.plan.combo)return;
-        if(['special','rush','heavy','low','medium'].includes(m.id)&&
+        if(['special','rush','heavy','low','knee'].includes(m.id)&&
            m.stun-(f.t-m.startup)>moves.super.startup&&this.random()<this.plan.resources){
           if(!foe.y&&team.energy>=moves.team.cost&&distance<moves.team.range-48&&
              m.stun-(f.t-m.startup)>moves.team.startup)return action({team:true});
           if(team.energy>=moves.super.cost&&distance<moves.super.range-32)return action({special:true,heavy:true});
         }
-        if(m.id==='light'||m.id==='chisel')return action({medium:true});
-        if(!m.air&&(m.id==='medium'||m.id==='heavy')&&this.random()<.54)
+        if(m.id==='light'||m.id==='chisel')return m.air?action({heavy:true}):action({kickLight:true},hold(front));
+        if(!m.air&&(m.id==='knee'||m.id==='heavy')&&this.random()<.54)
           return technique(distance>220||this.random()<.38?'special':'rush',front);
-        if(m.id==='medium'||m.id==='knee')return m.air||this.random()<.62?
+        if(m.id==='knee')return m.air||this.random()<.62?
           action({kickHeavy:true}):action({heavy:true},{down:true});
         if(m.id==='heavy')return technique('rush',front);
         if(m.id==='launcher'||m.id==='skill'){this.pursuit=10;return action({up:true},hold(front))}
@@ -79,21 +79,24 @@
       if (m.id==='super' && slot && team.energy>=moves.link.cost && this.random()<this.plan.resources)
         return action(hold(slot));
       if ((!this.level && combo.hits>=3) || this.random()>=this.plan.combo) return;
-      if (!m.air && (m.id==='light'||m.id==='medium')) {
+      if (!m.air && (m.id==='light'||m.id==='knee')) {
         const power=this.exclusive(f,team,distance,!foe.y,.48);
         if(power)return power;
       }
-      if (m.id==='medium' && combo.hits>=2 && this.random()<(m.air?.8:.30))
-        return action({medium:true,special:true});
-      if (m.air) {
-        if(m.id==='light')return this.random()<.5?action({heavy:true}):action({medium:true});
-        if(m.id==='medium')return action({kickHeavy:true});
+      if((m.id==='knee'||m.id==='axe')&&combo.hits>=2&&this.random()<(m.air?.8:.30))
+        return action({end:true});
+      if(m.air){
+        if(m.id==='light'&&combo.hits>=2&&this.random()<.48)return action({end:true});
+        if(m.id==='light'||m.id==='axe')return action(this.random()<.5?{heavy:true}:{kickHeavy:true});
         return;
       }
-      if (m.id==='light') return f.id===3||f.id===1&&m.labStrike==='K1'?action({kickMedium:true}):action({medium:true});
-      if (m.id==='medium') {
-        if (this.random()<0.32) return action({heavy:true},{down:true});
-        if ((f.id===0||f.id===3)&&this.random()<.35)return technique('skill',front);
+      if(m.id==='light'||m.id==='chisel'){
+        if(m.id==='light'&&this.random()<.25)return action({heavy:true});
+        return action({kickLight:true},hold(front));
+      }
+      if(m.id==='knee'){
+        if(this.random()<.32)return action({heavy:true},{down:true});
+        if((f.id===0||f.id===3)&&this.random()<.35)return technique('skill',front);
         return action({heavy:true});
       }
       if (m.id==='launcher'||m.id==='skill'&&m.anti&&m.launch>=13) {
@@ -124,13 +127,13 @@
       if(close&&grounded&&(guard||pinned||f.id===2)&&chance(f.id===2?.54:pinned?.48:.29))
         return action({grab:true});
       const punish=guard||foe.phase==='recovery';
-      if(punish||f.id===2&&distance>moves.medium.range){
+      if(punish||f.id===2&&distance>moves.knee.range){
         const power=this.exclusive(f,team,distance,grounded,punish?.74:.36);
         if(power)return power;
       }
       switch(f.id){
         case 0: // Kairo fecha o espaço com o arranque.
-          if(grounded&&distance>moves.medium.range&&distance<342&&chance(.34))return cast('rush');
+          if(grounded&&distance>moves.knee.range&&distance<342&&chance(.34))return cast('rush');
           break;
         case 1: // Nyra. Alterna alturas e mantém espaço para a lança.
           if(grounded&&distance>260&&distance<660&&!occupied('skill')&&chance(guard?.64:.28))return cast('skill');
@@ -152,8 +155,8 @@
           }
           break;
         case 4: // Sael. Procura a recuperação depois de ceder espaço.
-          if(foe.phase==='recovery'&&distance>moves.medium.range&&distance<342)return cast('rush');
-          if(!pinned&&!guard&&distance<moves.medium.range&&chance(.22))return sustain(hold(back));
+          if(foe.phase==='recovery'&&distance>moves.knee.range&&distance<342)return cast('rush');
+          if(!pinned&&!guard&&distance<moves.knee.range&&chance(.22))return sustain(hold(back));
           break;
         case 5: { // Íon. Conserva a bobina para barrar o chão ou carregar a Convergência.
           const node=occupied('rush');
@@ -219,7 +222,7 @@
       if (chance(stats.mistake)) return chance(0.58)?idle():sustain(hold(back));
       if (f.y>0) {
         if (f.airTech && this.level) return action({up:true},hold(back));
-        if (distance<moves.heavy.range+38 && f.vy<3) return f.id===2?action({medium:true}):action({kickMedium:true});
+        if (distance<moves.heavy.range+38 && f.vy<3) return f.id===2?action({heavy:true}):action({kickLight:true});
         return sustain(hold(front));
       }
       const threat=danger;
@@ -232,8 +235,8 @@
           return technique('skill',front);
         return sustain({[back]:true,down:threat.level==='low'});
       }
-      if (foe.phase==='recovery' && distance<=moves.medium.range && chance(.36+.17*this.level)) {
-        return action(hold(distance<=moves.light.range && foe.locked<13?'light':'medium'));
+      if (foe.phase==='recovery' && distance<=moves.knee.range && chance(.36+.17*this.level)) {
+        return distance<=moves.light.range&&foe.locked<13?action({light:true}):action({kickLight:true},hold(front));
       }
       if (charged && convergence.anti && foe.y>80 &&
           distance<convergence.range-32 && chance(stats.resources)) return action({team:true});
@@ -247,7 +250,7 @@
         const alt=V.moves[V.idLutador(reserve[slot])].alt;
         return action(hold(assist),{down:foe.y>55&&alt.anti||foe.state==='guard'&&alt.level==='low'||chance(.4)});
       }
-      if(foe.state==='knockdown'&&distance<moves.medium.range)return sustain(hold(back));
+      if(foe.state==='knockdown'&&distance<moves.knee.range)return sustain(hold(back));
       // Recuo curto ao ler uma aproximação. Variar a distância antes de
       // se comprometer com outro avanço, sem consultar os botões do rival.
       if(!foe.y&&!guarding(foe)&&!threat&&foe.phase!=='recovery'&&distance<300&&
@@ -275,10 +278,10 @@
           return sustain(hold(front));
         }
         if(distance<moves.grab.range-4&&chance(guarding(foe)?.60:.13))return action({grab:true});
-        if(distance>moves.medium.range-7||foe.state==='guardLow')return action(chance(.58)?{kickHeavy:true}:{heavy:true});
-        if(foe.state==='guard'||chance(.15))return action({medium:true},{down:true});
+        if(distance>moves.knee.range-7||foe.state==='guardLow')return action(chance(.58)?{kickHeavy:true}:{heavy:true});
+        if(foe.state==='guard'||chance(.15))return action({kickHeavy:true},{down:true});
         if(distance<moves.light.range&&chance(.6))return action(chance(.7)?{light:true}:{kickLight:true});
-        return action(chance(.48)?{medium:true}:{kickMedium:true});
+        return chance(.48)?action({heavy:true}):action({kickLight:true},hold(front));
       }
       if (charged && !guarding(foe) && foe.y<=convergence.maxY) {
         const boost=f.id===5 && game.projectiles.some(p=>p.side===s && p.primary && p.kind==='trap');
@@ -290,7 +293,7 @@
       if (!guarding(foe) && team.energy>=moves.super.cost && distance<moves.super.range-14 && chance(stats.resources*.31)) {
         return action({special:true,heavy:true});
       }
-      if (distance>moves.medium.range-7) {
+      if (distance>moves.knee.range-7) {
         if (f.id!==5&&distance<328&&chance(f.id===0?.11:.15))return technique('rush',commandFront);
         if (distance>215 && distance<430 && chance(0.13)) {
           this.intent=hold(front);
@@ -299,16 +302,16 @@
         return sustain(hold(front));
       }
       if (distance<moves.throw.range && chance(foe.state.startsWith('guard')?0.72:0.15))
-        return action({light:true,medium:true});
+        return action({light:true,kickLight:true});
       if (foe.state==='guardLow' || chance(0.14))
         return f.id===0||f.id===3||f.id===2&&foe.phase==='recovery'?action({kickHeavy:true}):action({heavy:true});
       if(foe.state==='guard'&&distance<moves.light.range)return action({kickLight:true});
-      if (foe.state==='guard' || chance(0.18)) return action({medium:true},{down:true});
+      if (foe.state==='guard' || chance(0.18)) return action({kickHeavy:true},{down:true});
       if (chance(0.16)&&!game.projectiles.some(p=>p.side===s&&p.move.id==='special')) return action({special:true});
       if(distance<moves.light.range&&chance(0.77))return action({light:true});
       const long=distance>moves.light.range;
-      if(f.id===3||long&&(f.id===1||f.id===5)||f.id===4&&foe.phase==='recovery')return action({kickMedium:true});
-      return action({medium:true});
+      if(f.id===3||long&&(f.id===1||f.id===5)||f.id===4&&foe.phase==='recovery')return action({kickLight:true},hold(front));
+      return action({heavy:true});
     }
   }
   V.Brain=Brain;

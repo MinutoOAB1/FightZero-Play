@@ -115,7 +115,7 @@
             this.intent={[front]:true};
             return this.choice('Saltar o controle de espaço',press('up',front));
           }
-          if(h.pressure>h.count*.26&&distance<m.medium.range&&chance(.40)){
+          if(h.pressure>h.count*.26&&distance<m.knee.range&&chance(.40)){
             if(f.id===4)return skill('Sael · antecipar pressão','skill');
             if(f.id===2)return skill('Orun · base firme','special');
             if(f.id===5)return skill('Íon · afastar','skill');
@@ -147,8 +147,8 @@
             if(distance<205&&foe.y>42&&chance(.65))return skill('Lume · roda','skill');
             break;
           case 4:
-            if(q?.eco&&distance<m.medium.range&&chance(.93))
-              return this.choice('Sael · eco',press('medium'));
+            if(q?.eco&&distance<m.knee.range&&chance(.93))
+              return this.choice('Sael · eco',press('kickLight',front));
             if(ground&&foe.phase==='recovery'&&distance<m.special.range&&chance(.58))
               return skill('Sael · punir','special');
             break;

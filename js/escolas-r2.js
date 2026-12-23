@@ -148,7 +148,7 @@
         q.calor=Math.min(heatMax,1+(q.combo===combo?q.calor:0));
         q.combo=combo;q.prazo=45;
         signal(this,f,'Calor '+q.calor+'/'+heatMax);
-      }else if(f.id===3&&m.air&&m.labStrike==='K2'&&f.y>0&&!d.inv&&
+      }else if(f.id===3&&m.air&&m.labStrike==='K1'&&f.y>0&&!d.inv&&
                d.airHits<V.rules.maxAirHits&&!f.escolaR2?.corrigiu){
         state(f).vento=f.move;
       }

@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const V=globalThis.V,P=V.prefs;
-  const samples=['light','medium','heavy','low','anti','launcher','throw','special','rush','skill','super','team'];
+  const samples=['light','chisel','heavy','low','anti','launcher','throw','special','rush','skill','super','team'];
   const spoken=['first','alt','reply','spec','tag','super','attack','attackB','hurt','hurtB','win'];
   const names=['Abertura','Provocação','Resposta','Especial','Apoio','Supergolpe','Esforço 1','Esforço 2','Reação 1','Reação 2','Vitória'];
   const soundTypes=['hit','block','perfect','counter','punish','tag','ko'];

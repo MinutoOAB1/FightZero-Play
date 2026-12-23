@@ -2,23 +2,23 @@
   'use strict';
   const V = globalThis.V;
   const actions = V.actions = {
-    up:'Pular',down:'Agachar',left:'Esquerda',right:'Direita',light:'Soco fraco',medium:'Soco médio',
-    heavy:'Soco forte',kickLight:'Chute fraco',kickMedium:'Chute médio',kickHeavy:'Chute forte',
+    up:'Pular',down:'Agachar',left:'Esquerda',right:'Direita',light:'Soco fraco',
+    heavy:'Soco forte',kickLight:'Chute fraco',kickHeavy:'Chute forte',
     pause:'Pausar',taunt:'Provocar',
     a1:'Direção + apoio 1',a2:'Direção + apoio 2',tag:'Trocar lutador',grab:'Agarrar para trás'
   };
   const ids = Object.keys(actions);
   const map = (base,alt=[])=>Object.fromEntries(ids.map((k,i)=>[k,[base[i],alt[i]??null]]));
   // R3 agarra. Com o inspetor de colisões aberto, R3 continua avançando um quadro.
-  const padMap = ()=>map([12,13,14,15,2,3,5,0,1,7,9,8,4,6,21,11],[16,17,18,19]);
+  const padMap = ()=>map([12,13,14,15,2,3,0,1,9,8,4,6,21,11],[16,17,18,19]);
   V.defaults = () => ({
     keys:[
-      map(['KeyW','KeyS','KeyA','KeyD','KeyF','KeyG','KeyH','KeyV','KeyB','KeyN','Escape','KeyC','KeyQ','KeyE','KeyR','KeyX']),
-      map(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyK','KeyL','Comma','Period','Slash','Backspace','KeyP','KeyU','KeyO','ShiftRight','Semicolon'],
-        [null,null,null,null,'Numpad1','Numpad2','Numpad3','Numpad7','Numpad8','Numpad9','Numpad0',null,'NumpadDivide','NumpadMultiply','Numpad5','NumpadAdd'])
+      map(['KeyW','KeyS','KeyA','KeyD','KeyF','KeyG','KeyV','KeyB','Escape','KeyC','KeyQ','KeyE','KeyR','KeyX']),
+      map(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyK','Comma','Period','Backspace','KeyP','KeyU','KeyO','ShiftRight','Semicolon'],
+        [null,null,null,null,'Numpad1','Numpad2','Numpad7','Numpad8','Numpad0',null,'NumpadDivide','NumpadMultiply','Numpad5','NumpadAdd'])
     ],pad:[padMap(),padMap()],firstPad:0,
     music:30,sfx:70,voice:55,mute:false,contrast:false,filter:0,shake:0.6,flash:0.6,effects:1,
-    large:false,subtitles:true,layoutVersion:40,size:3,difficulty:1,time:99,stage:0,
+    large:false,subtitles:true,layoutVersion:41,size:3,difficulty:1,time:99,stage:0,
     arcade:null,clears:0,record:0,survival:null,challenges:{},assistHints:true,
     style:0,cel:true,eclipse:true,adaptive:true,announcer:true,chatter:true,intros:true,cinema:true,apresentacao:'on'
   });
@@ -31,7 +31,7 @@
     const data=JSON.parse(saved??localStorage.getItem('vespera.rc.prisma.eclipse.v3')??'{}');
     if(!saved){
       // Mantém progresso e remapeamentos compatíveis. Reserva os novos chutes e comandos de equipe.
-      const changed=['kickLight','kickMedium','kickHeavy','tag','a1','a2'];
+      const changed=['kickLight','kickHeavy','tag','a1','a2'];
       for(const device of ['pad','keys']){
         const edited=data[device];delete data[device];
         if(!edited)continue;
@@ -59,21 +59,31 @@
         }
       }
     }
-    // R40. Retire comandos de botão único inclusive dos dois slots de perfis importados.
+    // R41. Os quatro botões principais formam duas fileiras. Libere os
+    // espaços removidos antes de migrar os fortes, sem deslocar remapeamentos.
     delete data.simple;
-    for(const device of ['pad','keys'])for(const bindings of data[device]||[]){
-      for(const key of Object.keys(bindings))if(!ids.includes(key))delete bindings[key];
-    }
-    if(!(data.layoutVersion>=40)){
-      const antigo={light:0,medium:2,heavy:1,kickLight:4,kickMedium:5,kickHeavy:6,a1:22,a2:23};
-      for(const [side,b] of (data.pad||[]).entries()){
-        // Preserve conjuntos personalizados, inclusive trocas entre botões.
-        if(!Object.keys(antigo).every(k=>b[k]?.[0]===antigo[k]))continue;
-        if(Object.entries(b).some(([k,v])=>v[1]===7||(!(k in antigo)&&v[0]===7)))continue;
-        for(const k in antigo)b[k][0]=defaults.pad[side][k][0];
+    for(const device of ['pad','keys']){
+      const maps=data[device];
+      if(!maps)continue;
+      for(const b of maps)for(const k of Object.keys(b))if(!ids.includes(k))delete b[k];
+      if(data.layoutVersion>=41)continue;
+      const keyboard=device==='keys';
+      for(const [s,b] of maps.entries()){
+        const base=defaults[device][s],all=keyboard?maps:[b];
+        const free=code=>!all.some(other=>Object.values(other).some(pair=>pair.includes(code)));
+        const prior={light:0,heavy:1,kickLight:4,kickHeavy:6,a1:22,a2:23};
+        if(!keyboard&&!(data.layoutVersion>=40)&&Object.keys(prior).every(k=>b[k]?.[0]===prior[k])){
+          if(free(3))for(const k of Object.keys(prior))b[k][0]=base[k][0];
+          continue;
+        }
+        const old=keyboard?(s?{heavy:['KeyL','Numpad3'],kickHeavy:['Slash','Numpad9']}:
+          {heavy:['KeyH'],kickHeavy:['KeyN']}):{heavy:[5],kickHeavy:[7]};
+        for(const k of Object.keys(old))old[k].forEach((v,i)=>{
+          if(b[k]?.[i]===v&&free(base[k][i]))b[k][i]=base[k][i];
+        });
       }
     }
-    data.layoutVersion=40;
+    data.layoutVersion=41;
     V.prefs=Object.assign(defaults,data);
   } catch { V.prefs=defaults; V.persistent=false; }
   // As teclas pertencem a ambos os jogadores. Cada controle é independente.

@@ -479,7 +479,7 @@
       quote:'A forja ainda respira.',
       specials:['Punho de brasa','Arranque solar','Chaminé rubra'],
       superName:'Coração da forja', assists:['Investida ígnea','Faísca ascendente'],
-      cancels:['light>heavy','light>special','medium>launcher','heavy>rush','heavy>special','heavy>skill','low>skill']
+      cancels:['light>heavy','light>special','heavy>rush','heavy>special','heavy>skill','low>skill']
     },
     {
       id:1, name:'Nyra', color:'#52e6ff', role:'Longo alcance', hp:1340,
@@ -488,7 +488,7 @@
       quote:'Já conheço o seu próximo passo.',
       specials:['Prisma polar','Lança de geada','Maré de vidro'],
       superName:'Horizonte de cristal', assists:['Agulha boreal','Rastro de gelo'],
-      cancels:['light>special','medium>launcher','low>special','heavy>skill','heavy>special']
+      cancels:['light>special','low>special','heavy>skill','heavy>special']
     },
     {
       id:2, name:'Orun', color:'#ffb83c', role:'Peso pesado', hp:1450,
@@ -497,7 +497,7 @@
       quote:'A terra sabe esperar.',
       specials:['Punho de falha','Ombro de basalto','Tremor profundo'],
       superName:'Queda do maciço', assists:['Muralha móvel','Onda sísmica'],
-      cancels:['light>launcher','medium>rush','medium>launcher','heavy>skill','heavy>special']
+      cancels:['light>launcher','heavy>skill','heavy>special']
     },
     {
       id:3, name:'Lume', color:'#5affb0', role:'Velocidade', hp:1340,
@@ -506,7 +506,7 @@
       quote:'Tente acompanhar o vento!',
       specials:['Arco de vento','Passo da brisa','Roda de tufão'],
       superName:'Órbita do vendaval', assists:['Rasante','Ciclone vertical'],
-      cancels:['light>launcher','light>heavy','medium>launcher','heavy>rush','heavy>skill','low>rush']
+      cancels:['light>launcher','light>heavy','heavy>rush','heavy>skill','low>rush']
     },
     {
       id:4, name:'Sael', color:'#bd8bff', role:'Contra-ataque', hp:1400,
@@ -515,7 +515,7 @@
       quote:'Ouça o silêncio entre os golpes.',
       specials:['Eco inverso','Passo espectral','Espelho vivo'],
       superName:'Câmara dos ecos', assists:['Eco rasante','Véu protetor'],
-      cancels:['light>anti','medium>launcher','medium>special','heavy>rush','heavy>special']
+      cancels:['light>anti','heavy>rush','heavy>special']
     },
     {
       id:5, name:'Íon', color:'#ff5898', role:'Armadilhas', hp:1370,
@@ -524,7 +524,7 @@
       quote:'Circuito fechado. Hora de brilhar.',
       specials:['Pulso em série','Bobina remota','Campo de fuga'],
       superName:'Anel de tempestade', assists:['Pulso lento','Nó de contenção'],
-      cancels:['light>special','medium>launcher','low>rush','heavy>special','heavy>rush']
+      cancels:['light>special','low>rush','heavy>special','heavy>rush']
     }
   ];
 
@@ -714,7 +714,6 @@
     const power = h[5];
     const out = {
       light:move('light',...l,{stun:15,block:9,stop:3,push:2,gain:0.16}),
-      medium:move('medium',...m,{stun:20,block:12,drive:1.3,push:3}),
       low:move('low','Rasteira',m[1]+1,4,m[3]+2,m[4]+10,m[5]-4,
         {level:'low',stun:18,maxY:75,minY:0,push:5}),
       heavy:move('heavy',...h,{level:'high',stun:24,block:16,drive:1.5,stop:7,push:6,gain:0.36}),
@@ -757,7 +756,6 @@
         {contact:56,tier:'heavy',air:true,level:'high',minY:-36,maxY:134,stop:7,stun:25,block:12,push:2.3,gain:.17});
       // Preserva a ficha da Têmpera.
       Object.assign(out.light, {minY:78,maxY:156,push:1.9,stun:18});
-      Object.assign(out.medium,{minY:61,maxY:162,stop:6,push:3.2,stun:24});
       Object.assign(out.heavy, {minY:71,maxY:184,stop:10,push:6.8,stun:25});
       Object.assign(out.low,   {stop:6});
       Object.assign(out.anti,  {stop:7});
@@ -774,8 +772,9 @@
       Object.assign(out.knee,{tier:'medium',minY:60,maxY:185,block:12,gain:.21});
       Object.assign(out.axe,{tier:'heavy',air:true,level:'high',minY:-36,maxY:134,block:12,gain:.17});
       const beats=rhythm[i];
-      for (const id of ['light','medium','heavy','skill']) out[id].blockPush=out[id].push;
-      ['light','medium','heavy'].forEach((id,j)=>{
+      for (const id of ['light','heavy','skill']) out[id].blockPush=out[id].push;
+      ['light','heavy'].forEach(id=>{
+        const j=id==='light'?0:2;
         const [contact,stop,stun,push]=beats[j];
         Object.assign(out[id],{contact,stop,stun,push,minY:[70,56,64][j],maxY:Math.max(contact,[167,172,188][j])});
       });
@@ -806,7 +805,7 @@
       bio:'Abre espaço com fios de fogo e avança com um direto explosivo. Se o rival saltar, erga uma cortina de chamas.',
       quote:'Ainda não cheguei ao meu limite.',
       specials:['Hell Spider','Jet Burn','Hell Curtain'],superName:'Prominence Burn',
-      assists:['Jet Burn','Hell Curtain'],cancels:['light>heavy','medium>launcher','low>heavy','heavy>special','heavy>rush','low>rush']
+      assists:['Jet Burn','Hell Curtain'],cancels:['light>heavy','low>heavy','heavy>special','heavy>rush','low>rush']
     };
     // Geometria compatível com o perfil pesado. Cada ataque e cada ficha
     // de movimento pertencem ao convidado e têm nomes e valores próprios.
@@ -816,10 +815,6 @@
     // os dois socos mantêm a janela ativa e aceleram a saída e o retorno.
     registrar('light','Jab curto',44,{startup:4,recovery:8,stop:4,
       ritmoChuteOuAr:{startup:6,recovery:10,stop:5}});
-    // Quatro passos a menos de ação também reduzem a reação em quatro.
-    // Evita que repetir apenas o médio prenda o rival na parede.
-    registrar('medium','Direto de avanço',73,{startup:7,recovery:11,stop:7,stun:23,
-      ritmoChuteOuAr:{startup:9,recovery:13,stop:8,stun:27}});
     registrar('heavy','Cruzado de direita',114,{startup:16,recovery:20});
     registrar('low','Rasteira curta',70,{startup:10,recovery:15});
     registrar('anti','Interceptação alta',96,{startup:9});

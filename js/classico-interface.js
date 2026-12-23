@@ -4,7 +4,7 @@
  const V=globalThis.V,C=V.Classico;
  const extensions=new Set(['step','ruin','fallFinish']);
  const tabs=['Poderes','Combos','Golpes','Defesa e movimento'];
- const abreviar={grab:'X',a1:'Q',a2:'E',tag:'R','light':'F','medium':'G','heavy':'H','kickLight':'V','kickMedium':'B','kickHeavy':'N','taunt':'C','up':'W','down':'S'};
+ const abreviar={grab:'X',a1:'Q',a2:'E',tag:'R','light':'F','heavy':'G','kickLight':'V','kickHeavy':'B','taunt':'C','up':'W','down':'S'};
  const estado={};
  const ler=(s,pad,action)=>V.label(V.prefs[pad?'pad':'keys'][s][action][0]);
  function mapas(side,right,pad){
@@ -48,16 +48,16 @@
  }
  function listaBasica(id){
    const list=[],m=V.moves[id],t=V.labNames[id];
-   ['fraco','médio','forte'].forEach((n,i)=>list.push(['Soco '+n+' · '+t['P'+(i+1)],'FGH'[i]]));
-   ['fraco','médio','forte'].forEach((n,i)=>list.push(['Chute '+n+' · '+t['K'+(i+1)],'VBN'[i]]));
-   list.push(['Agarrar para trás','X'],['Projeção · de perto','FG'],[m.chisel.name+' · agachado','SF'],[m.knee.name,'DG'],[m.low.name,'SG'],[m.launcher.name,'SH'],[m.anti.name,'DH'],[m.axe.name+' · no ar','SG'],['Provocar · parado','C']);
+   ['fraco','forte'].forEach((n,i)=>list.push(['Soco '+n+' · '+t['P'+(i?3:1)],'FG'[i]]));
+   ['fraco','forte'].forEach((n,i)=>list.push(['Chute '+n+' · '+t['K'+(i?3:1)],'VB'[i]]));
+   list.push(['Agarrar para trás','X'],['Projeção · de perto','FV'],[m.chisel.name+' · agachado','SF'],[m.knee.name,'DV'],[m.low.name,'SB'],[m.launcher.name,'SG'],[m.anti.name,'DG'],[m.axe.name+' · no ar','SB'],['Provocar · parado','C']);
    return list;
  }
  function defesa(id){
    const rev=V.moves[id][V.perfilDefensivo[id].golpe].name;
    return [
-    ['Defesa alta · segure para trás','A'],['Defesa baixa','SA'],['Defesa perfeita · últimos 4 quadros','A'],['Reversão · '+rev+' · 1 nível','GH'],
-    ['Interromper combo · 2 níveis','FH'],['Recuperação aérea · fim da reação','W'],
+    ['Defesa alta · segure para trás','A'],['Defesa baixa','SA'],['Defesa perfeita · últimos 4 quadros','A'],['Reversão · '+rev+' · 1 nível','GB'],
+    ['Interromper combo · 2 níveis','FG'],['Recuperação aérea · fim da reação','W'],
     ['Salto','W'],['Avançar · segure no segundo toque','D D'],['Recuar rapidamente','A A'],['Esquiva à frente · chão ou ar','DC'],['Esquiva para trás · chão ou ar','AC'],['Assistência 1','DQ'],['Assistência 2','DE'],['Troca · baixo para a 2ª reserva','R']
    ];
  }
@@ -77,30 +77,30 @@
      const num=String(n+1).padStart(2,'0');
      const compacto=id===6&&m.id==='team'?' style="font-size:21px"':'';
      const uso=id===4&&m.id==='skill'?'Contra-ataque · chão':id===5&&m.id==='rush'?'Armadilha · chão':m.where;
-     return '<button class="cmd-line" data-i="'+n+'"><span'+compacto+'><i>'+num+'</i>'+C.titulo(id,m.id)+'</span><b>'+C.setas(m.id,right)+' + '+({light:'P1',medium:'P2',heavy:'P3',kickLight:'K1',kickHeavy:'K3',kickMedium:'K2'})[m.key]+'</b><strong>'+C.notacao(m.id,right,false,s)+'</strong><b>'+C.notacao(m.id,right,true,s)+'</b><em>' +uso+'</em></button>';
+     return '<button class="cmd-line" data-i="'+n+'"><span'+compacto+'><i>'+num+'</i>'+C.titulo(id,m.id)+'</span><b>'+C.setas(m.id,right)+' + '+({light:'S fraco',heavy:'S forte',kickLight:'C fraco',kickHeavy:'C forte'})[m.key]+'</b><strong>'+C.notacao(m.id,right,false,s)+'</strong><b>'+C.notacao(m.id,right,true,s)+'</b><em>' +uso+'</em></button>';
    };
    const head='<div class="cmd-line cmd-head"><span>Técnica</span><span>Direções</span><span>Teclado J'+(s+1)+'</span><span>Controle</span><span>Quando usar</span></div>';
    if(id===6&&tab===1){
      const rows=[
-       ['Três socos','F G H','Perto do rival'],['Ritmo alternado','V G N','Chute baixo'],
-       ['Hell Spider','F G @special','Média distância'],['Jet Burn','F G @rush','Avanço'],
-       ['Hell Curtain','G @skill','Lançamento'],['Prominence Burn','F G @super','Super · 3 níveis'],
-       ['Plus Ultra','F G @team','Convergência · 3 níveis']
+       ['Ataque direto','F DV G','Perto do rival'],['Ritmo alternado','V DV B','Chute baixo'],
+       ['Hell Spider','F DV @special','De perto'],['Jet Burn','F DV @rush','Avanço'],
+       ['Hell Curtain','F @skill','Lançamento'],['Prominence Burn','F DV @super','Super · 3 níveis'],
+       ['Plus Ultra','F DV @team','Convergência · 3 níveis']
      ];
      body='<div class="cmd-line cmd-head cmd-chain"><span>Combinação</span><span>Passos</span><span>Teclado J'+(s+1)+'</span><span>Controle</span><span>Quando usar</span></div>'+
        rows.map(([name,seq,use])=>'<div class="cmd-line cmd-chain"><span>'+name+'</span><b>'+seq.split(' ').length+'</b><strong>'+comb(seq,keys)+'</strong><b>'+comb(seq,buttons)+'</b><em>'+use+'</em></div>').join('');
      hint='Comece perto e dê o próximo comando durante o impacto. Prominence Burn acerta até quatro vezes. Plus Ultra lança o rival antes da explosão aérea.';
    }else if(tab===0){
      body=head+C.lista.filter(m=>!extensions.has(m.id)&&(m.only===undefined||id===m.only)).map(command).join('');
-     hint='P = soco · K = chute · 1 leve, 2 médio, 3 forte. Inverta as direções ao trocar de lado. Para o Super e a Convergência, faça os dois giros e aperte o botão só no final.';
+     hint='S = soco · C = chute. Inverta as direções ao trocar de lado. Para o Super e a Convergência, faça os dois giros e aperte o botão só no final.';
    }else if(tab===1){
      body=head+C.lista.filter(m=>extensions.has(m.id)).map(command).join('');
      const line=(label,...parts)=>'<div><span>'+label+'</span><strong>'+parts.map(x=>x[0]==='@'?'<b>'+cat(x.slice(1))+'</b>':x[0]==='!'?'<i>'+x.slice(1)+'</i>':comb(x,device)).join(' &nbsp;→&nbsp; ')+'</strong></div>';
-     body+='<section class="cmd-routes">'+line(C.titulo(id,'special'),'F','G','@special')+line(C.titulo(id,'rush')+(id===5?' · armadilha':''),'F','G','@rush')+
-      line('Finalização no chão','F','G','@ruin')+
-      line('Passo de combo','F','G','@step','F','G','@ruin')+
-      line('Finalização aérea','F','G','SH','W','F','G','@fallFinish')+
-      line((id===0?'8':'7')+' acertos com super',...(id===0?['F','G','H','@skill']:['F','G','SH']),'W','F','H','!pouso',id===5?'SG':'@rush','@super')+'</section>';
+     body+='<section class="cmd-routes">'+line(C.titulo(id,'special'),'F','DV','@special')+line(C.titulo(id,'rush')+(id===5?' · armadilha':''),'F','DV','@rush')+
+      line('Finalização no chão','F','DV','@ruin')+
+      line('Passo de combo','F','DV','@step','F','DV','@ruin')+
+      line('Finalização aérea','F','DV','SG','W','F','SB','@fallFinish')+
+      line((id===0?'8':'7')+' acertos com super',...(id===0?['F','DV','G','@skill']:['F','DV','SG']),'W','F','G','!pouso',id===5?'SB':'@rush','@super')+'</section>';
      hint='Faça o giro no impacto. Solte o salto antes do soco aéreo. '+['A Chaminé lança o rival para a perseguição.','Use a distância a seu favor antes do disparo.','Confirme os golpes pesados antes de avançar.','Use a velocidade da Lume para encurtar a distância.','O Espelho vivo prepara um contra-ataque. O rival precisa atacar para ele acertar.','A Bobina remota prepara uma armadilha. Ao pousar, use a rasteira antes do Super.'][id];
    }else{
      const rows=tab===2?listaBasica(id):defesa(id);
@@ -108,11 +108,11 @@
        list.map(([name,seq])=>'<div><span>'+name+'</span><strong>'+comb(seq,keys)+'</strong><b>'+comb(seq,buttons)+'</b></div>').join('')+'</section>';
      const mid=rows.length/2;
      body='<div class="cmd-split">'+col(rows.slice(0,mid))+col(rows.slice(mid))+'</div>';
-     hint=tab===2?'Os seis ataques neutros também funcionam no ar. O chute fraco no chão exige defesa baixa. No teclado numérico, J2 usa 1, 2 e 3 para socos e 7, 8 e 9 para chutes.':'Use lateral + apoio para chamar a reserva ou baixo + apoio para variar. Com 6 barras, acerte um Super e faça lateral + apoio para emendar outro.';
+     hint=tab===2?'Os quatro ataques neutros também funcionam no ar. O chute fraco no chão exige defesa baixa. No teclado numérico, J2 usa 1 e 2 para socos e 7 e 8 para chutes.':'Use lateral + apoio para chamar a reserva ou baixo + apoio para variar. Com 6 barras, acerte um Super e faça lateral + apoio para emendar outro.';
    }
    if(id!==6&&tab===1&&V.recursos?.freio){
      const [entrada,saida]=V.RotasR2.brake[id],m=V.moves[id];
-     hint='Freio em '+m[entrada].name+' · Use '+comb('VN',device)+
+     hint='Freio em '+m[entrada].name+' · Use '+comb('VB',device)+
        ' no preparo, uma vez por rodada. No acerto, emende '+m[saida].name+' por 1 nível. '+hint;
    }
    const pick=tab===0||id!==6&&tab===1;

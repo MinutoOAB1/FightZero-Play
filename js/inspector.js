@@ -35,7 +35,7 @@
     slip:'Esquiva',burst:'Interrupção',reversal:'Reversão',taunt:'Provocação'};
   function command(a,q){
     const id=q.variant||q.id;
-    const tier={light:1,medium:2,heavy:3}[id];
+    const tier={light:1,heavy:3}[id];
     if(q.family&&tier)return V.labNames[V.idLutador(a)]?.[q.family+tier]||id;
     return labels[id]||V.moves[V.idLutador(a)][id]?.name||id;
   }

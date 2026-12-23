@@ -55,6 +55,7 @@
     art[id]=V.prancha('impulso_'+id,id);
     keys.forEach((k,i)=>{
       const m=moves[airKeys[k]||k],path=V.Pulso.routes[id][k];
+      if((airKeys[k]||k)==='medium')return; // Células antigas do atlas, sem golpe associado.
       const d=airKeys[k]?startsByAir[id][i-8]:m.startup;
       const poses=start[id][i].split(' ').map(s=>s.length===1?k+s:s);
       const pulse=poses.pop(),prep=poses.pop();
