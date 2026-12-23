@@ -4,21 +4,21 @@
   const actions = V.actions = {
     up:'Pular',down:'Agachar',left:'Esquerda',right:'Direita',light:'Soco fraco',medium:'Soco médio',
     heavy:'Soco forte',kickLight:'Chute fraco',kickMedium:'Chute médio',kickHeavy:'Chute forte',
-    special:'Habilidade',team:'Convergência',pause:'Pausar',taunt:'Provocar',sol:'Exclusivo (Kairo / Orun)',
-    a1:'Assistência 1',a2:'Assistência 2',tag:'Trocar lutador',grab:'Agarrar para trás'
+    pause:'Pausar',taunt:'Provocar',
+    a1:'Direção + apoio 1',a2:'Direção + apoio 2',tag:'Trocar lutador',grab:'Agarrar para trás'
   };
   const ids = Object.keys(actions);
   const map = (base,alt=[])=>Object.fromEntries(ids.map((k,i)=>[k,[base[i],alt[i]??null]]));
   // R3 agarra. Com o inspetor de colisões aberto, R3 continua avançando um quadro.
-  const padMap = ()=>map([12,13,14,15,0,2,1,4,5,6,3,7,9,8,20,22,23,21,11],[16,17,18,19]);
+  const padMap = ()=>map([12,13,14,15,2,3,5,0,1,7,9,8,4,6,21,11],[16,17,18,19]);
   V.defaults = () => ({
     keys:[
-      map(['KeyW','KeyS','KeyA','KeyD','KeyF','KeyG','KeyH','KeyV','KeyB','KeyN','KeyT','KeyY','Escape','KeyC','Space','KeyQ','KeyE','KeyR','KeyX']),
-      map(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyK','KeyL','Comma','Period','Slash','KeyI','KeyM','Backspace','KeyP','Enter','KeyU','KeyO','ShiftRight','Semicolon'],
-        [null,null,null,null,'Numpad1','Numpad2','Numpad3','Numpad7','Numpad8','Numpad9','Numpad4','Numpad6','Numpad0',null,'NumpadEnter','NumpadDivide','NumpadMultiply','Numpad5','NumpadAdd'])
+      map(['KeyW','KeyS','KeyA','KeyD','KeyF','KeyG','KeyH','KeyV','KeyB','KeyN','Escape','KeyC','KeyQ','KeyE','KeyR','KeyX']),
+      map(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyK','KeyL','Comma','Period','Slash','Backspace','KeyP','KeyU','KeyO','ShiftRight','Semicolon'],
+        [null,null,null,null,'Numpad1','Numpad2','Numpad3','Numpad7','Numpad8','Numpad9','Numpad0',null,'NumpadDivide','NumpadMultiply','Numpad5','NumpadAdd'])
     ],pad:[padMap(),padMap()],firstPad:0,
     music:30,sfx:70,voice:55,mute:false,contrast:false,filter:0,shake:0.6,flash:0.6,effects:1,
-    large:false,subtitles:true,simple:[false,false],size:3,difficulty:1,time:99,stage:0,
+    large:false,subtitles:true,layoutVersion:40,size:3,difficulty:1,time:99,stage:0,
     arcade:null,clears:0,record:0,survival:null,challenges:{},assistHints:true,
     style:0,cel:true,eclipse:true,adaptive:true,announcer:true,chatter:true,intros:true,cinema:true,apresentacao:'on'
   });
@@ -59,6 +59,21 @@
         }
       }
     }
+    // R40. Retire comandos de botão único inclusive dos dois slots de perfis importados.
+    delete data.simple;
+    for(const device of ['pad','keys'])for(const bindings of data[device]||[]){
+      for(const key of Object.keys(bindings))if(!ids.includes(key))delete bindings[key];
+    }
+    if(!(data.layoutVersion>=40)){
+      const antigo={light:0,medium:2,heavy:1,kickLight:4,kickMedium:5,kickHeavy:6,a1:22,a2:23};
+      for(const [side,b] of (data.pad||[]).entries()){
+        // Preserve conjuntos personalizados, inclusive trocas entre botões.
+        if(!Object.keys(antigo).every(k=>b[k]?.[0]===antigo[k]))continue;
+        if(Object.entries(b).some(([k,v])=>v[1]===7||(!(k in antigo)&&v[0]===7)))continue;
+        for(const k in antigo)b[k][0]=defaults.pad[side][k][0];
+      }
+    }
+    data.layoutVersion=40;
     V.prefs=Object.assign(defaults,data);
   } catch { V.prefs=defaults; V.persistent=false; }
   // As teclas pertencem a ambos os jogadores. Cada controle é independente.
@@ -66,7 +81,7 @@
   for(const device of ['keys','pad']) {
     const maps=V.prefs[device];
     for(const [side,bindings] of maps.entries()) {
-      if(bindings.taunt&&bindings.sol&&bindings.grab)continue;
+      if(bindings.taunt&&bindings.grab)continue;
       const keyboard=device==='keys';
       const used=new Set((keyboard?maps:[bindings]).flatMap(m=>Object.values(m).flat()));
       const spare=[...(side?'PVBXZC':'CXZVBP')].map(k=>'Key'+k).concat(Array.from({length:10},(_,i)=>'Digit'+i));
@@ -74,12 +89,6 @@
         const choices=keyboard?spare:[8,10,11,0,1,2,3,4,5,6,7,9,12,13,14,15];
         bindings.taunt=[choices.find(code=>!used.has(code))??null,null];
         used.add(bindings.taunt[0]);
-      }
-      if(!bindings.sol){
-        const choices=keyboard?[...(side?['Enter','NumpadEnter']:['Space']),...spare]:[20,21,22,23];
-        const main=choices.find(code=>!used.has(code))??null;
-        const alt=keyboard&&side&&main==='Enter'&&!used.has('NumpadEnter')?'NumpadEnter':null;
-        bindings.sol=[main,alt];used.add(main);used.add(alt);
       }
       if(!bindings.grab){
         const choices=keyboard?[side?'Semicolon':'KeyX',...(side?['NumpadAdd']:[]),...spare]:[11,10];
@@ -98,6 +107,7 @@
   Object.assign(keyNames,{ShiftRight:'Shift dir.',ShiftLeft:'Shift esq.',NumpadDivide:'Num /',NumpadMultiply:'Num *'});
   V.label = code=>code==null?'—':typeof code==='number'?(pads[code]||'B'+code):keyNames[code]||code.replace(/^(Key|Digit)/,'').replace('Numpad','Num ');
   V.rebind=(device,side,action,index,code)=>{
+    if(!ids.includes(action))return 'Use a sequência do guia de comandos.';
     const bindings=V.prefs[device], old=bindings[side][action][index];
     if(code===old) return;
     // A key used by the other local player is swapped, never silently duplicated.
@@ -138,10 +148,6 @@
         const binds=V.prefs[side===undefined?'keys':'pad'][s];
         for(const key of ids) if(binds[key].includes(code)){
           if(key==='grab'&&code===11&&V.game?.fight?.inspector)continue;
-          if(key==='sol'){
-            const id=V.game?.fight?.active(s)?.id;
-            if(V.game?.page!=='play'||id!==0&&id!==2)continue;
-          }
           if(key==='down'||key==='left'||key==='right'){
             const list=this.turns[s];
             if(list.length>=8)list.shift();
@@ -196,8 +202,6 @@
       const both=[0,1].map(s=>{
         const held={};
         for(const action of ids){
-          // A carga é automática. Manter a tecla não gera um novo comando após uma troca.
-          if(action==='sol')continue;
           let active=!!this.edges[s][action];
           if(!active&&this.down.size){
             const keys=V.prefs.keys[s][action],buttons=V.prefs.pad[s][action];
@@ -216,7 +220,13 @@
           if(this.edges[s].up)this.saltoMantido=true;
           if(this.saltoMantido)held.saltoMantido=true;
         }
-        const frame={held,pressed:this.edges[s]};
+        // A reserva exige lateral + apoio, ou baixo + apoio para a variação.
+        // Descartar a borda aqui também protege gravações e a ligação de Supers.
+        const pressed=this.edges[s];
+        if((pressed.a1||pressed.a2)&&!held.down&&held.left===held.right){
+          delete pressed.a1;delete pressed.a2;
+        }
+        const frame={held,pressed};
         if(this.turns[s].length){frame.turns=this.turns[s];this.turns[s]=[]}
         return frame;
       });

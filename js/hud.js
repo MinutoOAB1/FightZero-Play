@@ -48,11 +48,12 @@
   }
   const commands = {
     low:['down','medium'],launcher:['down','heavy'],anti:['front','heavy'],
-    throw:['light','medium'],rush:['front','special'],skill:['down','special'],
-    super:['heavy','special'],jump:['up'],assist:['a1'],alt:['down','a1']
+    throw:['light','medium'],
+    jump:['up'],assist:['front','a1'],alt:['down','a1']
   };
   function command(game,side,id) {
     const front=game.fight.active(side).dir===1?'right':'left';
+    if(V.Classico.porId[id])return V.Classico.notacao(id,front==='right',(game.devices?.[side]??game.device)==='pad',side).replaceAll(' ','');
     return (commands[id]||[id]).map(a=>bind(game,side,a==='front'?front:a)).join('+');
   }
   function face(c,atlas,id,x,y,w,h,cut,dead) {
@@ -88,7 +89,6 @@
     const color=teamColor[s],side=game.sideLabel(s);
     const t=(v,x,y,n,opts={})=>text(c,v,x,y,n,{flip:s,...opts});
     const reserves=f.reserves(s), allyOut=f.assists.some(a=>a.side===s);
-    const simple=V.prefs.simple[s]&&side!=='CPU';
     const detailed=f.practice||V.prefs.assistHints||V.prefs.contrast;
     const width=detailed?475:280;
     slab(c,ink,152,22,width+6,52,23);
@@ -96,8 +96,7 @@
     slab(c,ink,157,27,width-6,43,19);
     slab(c,color,164,30,97,37,17);
     t(side,219,50,28,{title:true,center:true,color:ink,w:51});
-    t(r.name.toUpperCase(),267,50,39,{title:true,w:simple&&!detailed?83:133});
-    if(simple)t('SIMPLES',detailed?402:355,50,15,{color:teamLight[s],w:61});
+    t(r.name.toUpperCase(),267,50,39,{title:true,w:133});
     if(detailed)t(a.hp+' / '+a.maxHp,592,50,20,{end:true,w:120});
     // O primeiro ponto indica o custo do Super, o segundo o da Convergência.
     const moves=V.moves[real(a)],energy=f.teams[s].energy;
@@ -116,13 +115,13 @@
     for(let i=0;i<reserves.length;i++) {
       const ally=reserves[i],x=146+i*184,ready=ally.hp>0&&!ally.cd&&!allyOut;
       const hp=cap(ally.hp/ally.maxHp);
-      const key=side==='CPU'?'A'+(i+1):bind(game,s,i?'a2':'a1');
+      const key=side==='CPU'?'A'+(i+1):'↔+'+bind(game,s,i?'a2':'a1');
       slab(c,ink,x,137,184,26,9);
       face(c,hud.atlas,real(ally),x+5,138,34,24,6,!ally.hp);
       t(V.roster[real(ally)].name.toUpperCase(),x+43,148,15,{color:ally.hp?cream:'#b1bacd',w:62});
       if(ready){
-        slab(c,color,x+129,139,42,17,5);
-        t(key,x+150,148,15,{center:true,color:ink,w:32});
+        slab(c,color,x+116,139,57,17,5);
+        t(key,x+144,148,15,{center:true,color:ink,w:51});
       }else{
         const label=!ally.hp?'FORA':ally.cd?sec(ally.cd):'AGUARDE';
         t(label,x+168,148,14,{end:true,color:teamLight[s],w:61});
@@ -253,7 +252,7 @@
   }
   const directions={left:'←',right:'→',up:'↑',down:'↓'};
   const directionKeys=Object.keys(directions);
-  const buttons=['light','medium','heavy','kickLight','kickMedium','kickHeavy','special','tag','a1','a2','team','sol'];
+  const buttons=['light','medium','heavy','kickLight','kickMedium','kickHeavy','tag','a1','a2','grab'];
   const mappedKeys=[...buttons,'taunt','pause',...directionKeys];
   const phases={startup:'Preparo',active:'Ativo',recovery:'Recuperação'};
   const states = {
@@ -451,7 +450,7 @@
       check(school?.text,TOP);check(Math.floor((school?.progress||0)*24),TOP);
       check(aviso&&aviso.ate>game.arena.tick?aviso.text:'',TOP);
       const map=(game.devices?.[s]??game.device)==='pad'?p.pad:p.keys;
-      check(game.sideLabel(s),TOP|BOTTOM);check(p.simple[s],TOP);
+      check(game.sideLabel(s),TOP|BOTTOM);
       check(a.dir,BOTTOM);
       for(const key of mappedKeys)check(map[s][key]?.[0]);
       check(floor(team.energy),TOP);

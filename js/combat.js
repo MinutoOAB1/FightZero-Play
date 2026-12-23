@@ -776,10 +776,7 @@
       else if (giro) id=giro.id;
       else if (p.tag) id='tag';
       else if (p.a1 || p.a2) id='call';
-      else if(p.team){
-        const local=s===0||this.mode==='versus'||this.practice&&this.dummy!=='cpu';
-        id=local&&this.options.simple?.[s]&&!h.down?'super':'team';
-      }
+      else if (p.team) id='team';
       else if (chord('special','heavy')) id='super';
       else if (f.defesa && f.state==='block' && chord('medium','heavy')) id='reversal';
       else if (f.defesa && f.state==='hit' && chord('light','heavy')) id='burst';
@@ -2136,7 +2133,24 @@
       const external=this.mode==='versus'||this.practice&&(this.dummy==='replay'||this.dummy==='local');
       this.inputs=[inputs[0] || noInput(),external?inputs[1] || noInput():
         (this.stop ? {held:this.inputs[1].held,pressed:{}} : this.opponentInput())];
-      for (let s=0;s<2;s++) this.read(s,this.inputs[s]);
+      for(let s=0;s<2;s++){
+        const input=this.inputs[s];
+        // Os sinais de alto nível são exclusivos da CPU e dos ensaios internos.
+        // Bloqueie também entradas de fitas antigas antes de ler os comandos.
+        if(this.options.classicOnly&&(!s||external)){
+          const p=input.pressed||{},h=input.held||{};
+          if(p.special||p.team||p.sol||h.special||h.team||h.sol||
+             (p.a1||p.a2)&&!(p.down||h.down)&&!!(p.left||h.left)===!!(p.right||h.right)){
+            const clean={...p},held={...h};
+            for(const k of ['special','team','sol']){delete clean[k];delete held[k]}
+            if(!(held.down||clean.down)&&!!(held.left||clean.left)===!!(held.right||clean.right)){
+              delete clean.a1;delete clean.a2;
+            }
+            this.inputs[s]={...input,pressed:clean,held};
+          }
+        }
+        this.read(s,this.inputs[s]);
+      }
       if (this.stop) {
         this.stop--;
         if(!this.stop)for(let s=0;s<2;s++){

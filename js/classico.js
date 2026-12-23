@@ -5,8 +5,8 @@
  const V=globalThis.V;
  const lista=[
   {code:'236',key:'light',id:'special',where:'Chão ou ar'},
-  {code:'214',key:'light',id:'skill',where:'No chão'},
   {code:'236',key:'kickLight',id:'rush',where:'No chão'},
+  {code:'214',key:'light',id:'skill',where:'No chão'},
   {code:'236',key:'medium',id:'original',where:'No chão'},
   {code:'214214',key:'heavy',id:'estopim',where:'Chão · 3 níveis',only:0},
   {code:'214',key:'heavy',id:'titan',where:'Chão · 3 níveis',only:2},
@@ -105,7 +105,7 @@
      if(id==='step'&&!f.y&&f.move.id==='light')return;
    }
    // Não deixar os botões de um especial vazarem para uma projeção
-   // ou um super de atalho no início da próxima sequência.
+   // no início da próxima sequência.
    team.last.left=team.last.right=team.last.light=team.last.medium=team.last.heavy=team.last.special=-99;
    return {id,classic:m.id,front};
  }
@@ -114,7 +114,8 @@
    if(!m)return '';
    const dir=(m.code[2]==='6')===direita?'right':'left';
    const label=k=>V.label(V.prefs[pad?'pad':'keys'][side][k][0]);
-   const part=pad?(dir==='right'?'↓↘→':'↓↙←'):label('down')+' › '+label(dir);
+   const map=V.prefs.pad[side];
+   const part=pad&&map.down[0]===13&&map[dir][0]===(dir==='right'?15:14)?(dir==='right'?'↓↘→':'↓↙←'):label('down')+' › '+label(dir);
    return (m.code.length===6?part+' › ':'')+part+' + '+label(m.key);
  }
  function setas(id,direita){

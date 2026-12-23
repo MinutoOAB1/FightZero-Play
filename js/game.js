@@ -249,7 +249,7 @@
         }
         if(code==='Tab'&&!actions.length){V.GuiaClassico.abrir(this);return}
         if(this.chegada14&&this.intro&&(nav[code]==='ok'||actions.length)){this.intro=0;this.chegada14=false;if(nav[code]==='ok'){this.input.flush();return}}
-        if(this.intro>75&&(nav[code]==='ok'||actions.some(([,a])=>['light','medium','heavy','kickLight','kickMedium','kickHeavy','special'].includes(a)))){
+        if(this.intro>75&&(nav[code]==='ok'||actions.some(([,a])=>['light','medium','heavy','kickLight','kickMedium','kickHeavy'].includes(a)))){
           this.intro=75;this.input.flush();this.cast.stop();return;
         }
         if(this.mode==='training'&&!actions.length){
@@ -479,7 +479,7 @@
       const antigo=gpu.fight,cenario=gpu.arena,especial=gpu.hasSkill;
       const estatisticas=gpu.skills.stats;
       try{
-        const f=new V.Fight({teams:ids.map(i=>[i]),mode:'training',time:0,dummy:'local',simple:[false,false]});
+        const f=new V.Fight({teams:ids.map(i=>[i]),mode:'training',time:0,dummy:'local'});
         const a=new V.Arena(this.stage,V.Paisagens.bg(this.stage));
         gpu.preparando=true;
         gpu.skills.stats={peakDots:0,peakTraces:0,discarded:[0,0]};
@@ -501,7 +501,7 @@
           // Projétil, avanço e golpe de contato usam programas e recortes
           // distintos. Usar a entrada de cada lado, sem tocar na luta real.
           const abrir=async(movimento,distancia,passos)=>{
-            const ensaio=new V.Fight({teams:ids.map(i=>[i]),mode:'training',time:0,dummy:'local',simple:[false,false]});
+            const ensaio=new V.Fight({teams:ids.map(i=>[i]),mode:'training',time:0,dummy:'local'});
             const cena=new V.Arena(this.stage,a.bg);
             const comandos=ids.map((_,s)=>{
               const teclas=movimento==='rush'?{special:true,[s?'left':'right']:true}:{[movimento]:true};
@@ -536,7 +536,7 @@
             const pair=this.picks.map(t=>t[0]);
             const s=pair[1]===6?1:0;pair[s]=6;
             for(const [key,gap,times] of V.R30.warmup){
-              const m=new V.Fight({teams:pair.map(i=>[i]),mode:'versus',time:99,simple:[false,false]});
+              const m=new V.Fight({teams:pair.map(i=>[i]),mode:'versus',time:99});
               const room=new V.Arena(this.stage,a.bg);
               m.teams[s].energy=V.rules.energyMax;
               m.active(0).x=1000-gap/2;m.active(1).x=1000+gap/2;
@@ -562,7 +562,7 @@
           // de primeiro uso. Pintar uma luta descartável ainda sob a transição.
           const previa=Object.create(this);
           previa.intro=previa.outro=0;previa.mode='versus';previa.page='play';previa.chegada14=false;
-          previa.fight=new V.Fight({teams:this.picks.map(t=>t.slice()),mode:'versus',time:99,simple:[false,false]});
+          previa.fight=new V.Fight({teams:this.picks.map(t=>t.slice()),mode:'versus',time:99});
           previa.arena=new V.Arena(this.stage,a.bg);
           previa.arena.stageLayer=a.stageLayer;
           previa.arena.prepararPalco=true;
@@ -588,7 +588,7 @@
       this.tape=new V.Tape();this.desafio=null;
       const difficulty=this.series?Math.min(2,this.round-1):this.duelActive?Math.min(2,this.spotlight.rival):P.difficulty;
       this.fight=new V.Fight({teams:this.picks,mode:this.mode,time:this.time,difficulty,
-        dummy:this.dummy,simple:P.simple});
+        dummy:this.dummy,classicOnly:true});
       if(this.series)this.saveRun();
       if(this.carry){
         this.fight.teams[0].members.forEach((f,i)=>{

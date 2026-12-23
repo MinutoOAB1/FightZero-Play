@@ -961,3 +961,17 @@ section.setup{position:absolute;left:80px;top:202px;width:554px}
 .match-tape>div:last-child b{color:#78e9fa}
 .match-tape em{margin:0 7px;font-size:25px}
 .high .atlas-caption,.high .destination,.high .postcard .readyActions{background:#060917ef}
+
+/* Comandos de luta e navegação */
+.fight-keys{padding:15px 0}
+.fight-keys h2{transform:none;display:flex;justify-content:space-between;align-items:baseline;font-size:33px}
+.fight-keys h2 span{margin-right:6px;font:600 17px var(--sans);color:#bad0ed;letter-spacing:.045em;text-transform:uppercase}
+.fight-keys>div{margin-top:12px}
+.fight-keys>div>div{display:flex;justify-content:space-between;align-items:center;min-height:38px;padding:3px 13px;background:#14203aa3;border-bottom:1px solid #30405d;font:600 20px/1.14 var(--sans)}
+.fight-keys>div span{flex:0 0 181px}
+.fight-keys b{color:#ffce7e;text-align:right}
+.fight-keys p{font:500 19px/1.29 var(--sans);margin-top:13px}
+.fight-keys p:last-child{color:#a8c2df;font-size:17px}
+.cmd-line.cmd-chain{grid-template-columns:25% 9% 25% 20% 21%}
+.cmd-chain:not(.cmd-head) strong,.cmd-chain:not(.cmd-head) b{font-size:20px}
+.cmd-line>:is(b,strong){overflow-wrap:anywhere;line-height:1.4;padding-right:7px}

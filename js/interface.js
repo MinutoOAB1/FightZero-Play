@@ -157,17 +157,22 @@
 
   function controls(g){
     const s=g.tab%2,device=g.tab<2?'keys':'pad',bindings=P[device][s];
-    const list=Object.entries(V.actions).map(([a,label],i)=>`<button class="bind" style="height:27px" data-i="${i}">${label}${bindings[a].map((v,k)=>`<b data-slot="${k}" class="${g.slot===k?'target':''}">${V.label(v)}</b>`).join('')}</button>`).join('');
+    const pad=device==='pad',right=g.fight?g.fight.active(s).dir>0:!s;
+    const notation=id=>V.Classico.notacao(id,right,pad,s);
+    const powers=[['special','Habilidade 1'],['rush','Habilidade 2'],['skill','Habilidade 3'],
+      ['super','Super'],['team','Convergência'],['estopim','Kairo · Estopim'],['titan','Orun · Martelo']];
+    const list=Object.entries(V.actions).map(([a,label],i)=>`<button class="bind" style="height:31px" data-i="${i}">${label}${bindings[a].map((v,k)=>`<b data-slot="${k}" class="${g.slot===k?'target':''}">${V.label(v)}</b>`).join('')}</button>`).join('');
     g.items=Object.keys(V.actions).map(key=>({go:()=>{g.capture=key;g.render()},change:()=>{g.slot^=1;g.render()}}));
     g.items.push({go:()=>{P[device]=V.defaults()[device];V.save();g.render();g.notice('Padrões dos dois jogadores restaurados')}});
     return `${heading('Controles',g.input.padCount+' controle(s) conectado(s)')}${tabs(['Teclado J1','Teclado J2','Controle J1','Controle J2'],g.tab)}
     <div class="mapping"><div class="columnLabels"><span>Comando</span><span>Principal</span><span>Alternativo</span></div>${list}
     <button class="bind restore" data-i="${Object.keys(V.actions).length}">${icon('reset')}Restaurar ${device==='pad'?'controles':'teclados'}</button></div>
-    <section class="explain"><h2>Remapear</h2>
-      <p>Use ${kbd('← →')} para escolher uma coluna. Confirme e pressione o novo comando. Teclas já usadas trocam de lugar.</p>
-      <p>${kbd('Tab')} ou ${kbd('LB / RB')} muda de aba. ${kbd('Del')} apaga um atalho alternativo.</p>
-      <p>O primeiro controle comanda o J${P.firstPad+1}. Altere a atribuição em Opções. No menu, use o direcional e os botões A e B.</p>
-      <p>Durante a luta, Tab abre os comandos do líder. No controle, use a pausa e escolha Comandos e combos.</p>
+    <section class="explain fight-keys"><h2>Comandos <span>J${s+1} · Rival à ${right?'direita':'esquerda'}</span></h2>
+      <div>${powers.map(([id,label])=>'<div><span>'+label+'</span><b>'+notation(id)+'</b></div>').join('')}</div>
+      <p><b>›</b> Em sequência &nbsp; <b>+</b> Ao mesmo tempo<br>Inverta a lateral ao trocar de lado. Use o botão de ataque no fim do último giro.</p>
+      <p>Apoio com lateral ou baixo + reserva. ${pad?'Xbox X / Y / RB e A / B / RT equivalem a □ / △ / R1 e × / ○ / R2 no PlayStation.':'Na luta, Tab abre os comandos e combos do lutador.'}</p>
+      <p>← → escolhe a coluna. Confirme e pressione o novo botão. Del limpa o alternativo. Teclas em uso trocam de lugar.</p>
+      <p>Controle 1 em J${P.firstPad+1} · Atribuição em Opções.</p>
     </section>${g.capture?`<div class="capture"><h2>${V.actions[g.capture]}</h2>Pressione ${device==='pad'?'o botão ou a direção do controle':'a nova tecla'}<p>Esc cancela</p></div>`:''}
     ${footer(g,'Tab • Mudar aba')}`;
   }
@@ -196,7 +201,6 @@
       rows.push({label:'Alternar tela cheia',icon:'full',go:()=>g.full()});
     }else{
       setting('Controle 1','firstPad',[0,1],v=>'J'+(v+1));
-      for(let s=0;s<2;s++)setting('Super simples J'+(s+1),s,bool,toggle,P.simple);
       setting('Dicas na luta','assistHints',bool);
       setting('Diálogos de entrada','intros',bool);
       rows.push({label:'Remapear controles',icon:'controls',go:()=>g.controls()});
@@ -204,8 +208,8 @@
     g.items=rows;
     return `${heading('Opções','Sistema')}${tabs(['Áudio','Vídeo e leitura','Jogabilidade'],g.tab)}
       ${menuButtons(rows,'optionRows')}
-      <section class="explain"><h2>${['Mixagem','Visibilidade','Super simples'][g.tab]}</h2>
-      <p>${['A música responde à luta. As falas e os anúncios usam vozes sintetizadas em português com tratamento próprio. Visite o Estúdio no menu para ouvir cada camada.','As animações de apresentação dão movimento ao menu, aos retratos, ao confronto e à vitória. “Sistema” segue a preferência de movimento do dispositivo. As cenas de impacto controlam a câmera e os retratos durante a luta.','Ative para usar o Super com o botão de Convergência. Para a Convergência, segure ↓ e aperte o mesmo botão. Os dois golpes custam 3 barras. Os comandos clássicos continuam disponíveis.'][g.tab]}</p>
+      <section class="explain"><h2>${['Mixagem','Visibilidade','Comandos de luta'][g.tab]}</h2>
+      <p>${['A música responde à luta. As falas e os anúncios usam vozes sintetizadas em português com tratamento próprio. Visite o Estúdio no menu para ouvir cada camada.','As animações de apresentação dão movimento ao menu, aos retratos, ao confronto e à vitória. “Sistema” segue a preferência de movimento do dispositivo. As cenas de impacto controlam a câmera e os retratos durante a luta.','Use direções e ataques para fazer habilidades. Super e Convergência exigem dois quartos de círculo e 3 barras. Durante a luta, abra Comandos e combos pela pausa ou com Tab.'][g.tab]}</p>
       <p>${V.persistent?'As alterações são salvas neste navegador.':'Armazenamento bloqueado. As mudanças valem só nesta sessão.'}</p>
       </section>${footer(g,'Tab • Mudar aba')}`;
   }
@@ -218,42 +222,41 @@
     'Puna a recuperação de golpes lentos. Pule após acertar Ascensão.',
     'Use Bobina remota para fechar a saída. Pule após Ascensão.'
   ];
-  function forjaTips(g,s,k,id,front){
+  function forjaTips(g,s,k,id,front,seq){
     const back=k(front==='right'?'left':'right'),down=k('down'),tag=k('tag');
     const longer=[back,down,tag,k('a1'),k('a2')].some(v=>v.length>4);
     const rows=[
-      ['No chão',id===0?['light','medium','heavy','down+special']:['light','medium','down+heavy']],
+      ['No chão',id===0?['light','medium','heavy','@skill']:['light','medium','down+heavy']],
       ['Perseguição',['up','light','heavy']],
-      ['Ao pousar',[id===5?'down+medium':front+'+special','heavy+special']]
+      ['Ao pousar',[id===5?'down+medium':'@rush','@super']]
     ];
     const drawPath=sequence=>sequence.map(([label,steps])=>{
-      const keys=steps.map(step=>step.split('+').map(k).join(' + '));
+      const keys=steps.map(step=>step.startsWith('@')?seq(step.slice(1)):step.split('+').map(k).join(' + '));
       const weight=keys.join('').length;
       const size=weight>46?'compact wrapped':weight>31?'compact':weight>19?'tight':'';
       return '<div><span>'+label+'</span><strong class="'+size+'">'+
         keys.map(v=>'<kbd>'+v+'</kbd>').join('<i>›</i>')+'</strong></div>';
     }).join('');
     const path=drawPath(rows);
-    const pair=a=>'<kbd>'+k(a)+' + '+k('special')+'</kbd>';
     const m=V.moves[id],wall=m[V.footwork[id].wall].name;
     const routes=drawPath([
-      [m.ruin.name,['light','down+light',front+'+medium','medium','medium+special']],
+      [m.ruin.name,['light','down+light',front+'+medium','medium','@ruin']],
       [m.fallFinish.name,['light','medium','down+heavy','up']],
-      ['No ar',['light','down+medium','medium','medium+special']]
+      ['No ar',['light','down+medium','medium','@fallFinish']]
     ]);
     const launch=id===0?m.skill.name:m.launcher.name;
-    const long=longer||['light','medium','heavy','special',front,'up','taunt'].some(a=>k(a).length>4);
+    const long=longer||['light','medium','heavy',front,'up','taunt'].some(a=>k(a).length>4);
     return '<div class="tips forjaTips rupturaTips ascensaoTips'+(long?' longKeys':'')+'">'+
       '<small>Ascensão <em>5 e 7 acertos</em></small>'+
       '<div class="ascensaoSteps">'+routes+'</div>'+
-      '<p>'+pair('medium')+' Após 2 acertos, finalize no chão ou no ar. Com <b>Cenas de impacto</b>, há uma cena curta a partir do 5º acerto.</p>'+
-      '<p>'+pair('light')+' '+V.ruptura[id].step+' · 1 nível, uma vez por combo. Após o médio, avance e retome com o leve.</p>'+
+      '<p>Após dois acertos, finalize no chão com soco médio ou no ar com chute médio, após o giro para trás.</p>'+
+      '<p><kbd>'+seq('step')+'</kbd> '+V.ruptura[id].step+' · 1 nível, uma vez por combo. Após o médio, avance e retome com o leve.</p>'+
       '<small>Combo de '+V.roster[id].name+' <em>Super · 3 níveis</em></small>'+
       '<div class="forjaSteps">'+path+'</div>'+
       '<p>Pule após a '+launch+'. Cada combo permite um rebote no chão (forte no ar) e um na parede ('+wall+').</p>'+
       '<small>Movimento e equipe</small>'+
       '<p>Esquive no chão ou no ar com lateral + <kbd>'+k('taunt')+'</kbd>. Para correr, toque duas vezes para a frente e segure.</p>'+
-      '<p>Defesa com '+back+' ou '+down+' + '+back+'. Apoio com '+k('a1')+' ou '+k('a2')+'. Troca com '+tag+' ou '+down+' + '+tag+'.</p></div>';
+      '<p>Defesa com '+back+' ou '+down+' + '+back+'. Apoio com lateral ou baixo + '+k('a1')+' ou '+k('a2')+'. Troca com '+tag+' ou '+down+' + '+tag+'.</p></div>';
   }
   // Teclas compridas ainda precisam caber na coluna de 164 px.
   function teclaGuia(v){
@@ -265,19 +268,19 @@
   function moves(g){
     const s=g.tab,id=g.fight?V.idLutador(g.fight.active(s)):g.picks[s][0],r=V.roster[id];
     const device=g.fight?(g.devices?.[s]??g.device):g.device;
-    const k=a=>V.label(P[device==='pad'?'pad':'keys'][s][a][0]),spec=k('special'),h=k('heavy'),l=k('light'),m=k('medium');
+    const k=a=>V.label(P[device==='pad'?'pad':'keys'][s][a][0]),h=k('heavy'),l=k('light'),m=k('medium');
     const dir=g.fight?.active(s).dir??(s?-1:1),front=dir>0?'right':'left';
     const down=k('down')+' + ',ahead=k(front)+' + ';
+    const seq=id=>V.Classico.notacao(id,dir>0,device==='pad',s);
     const guide=[
       ['light',l],['medium',m],['heavy',h],['light',k('kickLight'),'K'],['medium',k('kickMedium'),'K'],['heavy',k('kickHeavy'),'K'],['chisel',down+l],['knee',ahead+m],['axe',down+m],
       ['low',down+m],['launcher',down+h],['anti',ahead+h],['throw',l+' + '+m],['grab',k('grab')],
-      ['special',spec],['rush',ahead+spec],['skill',down+spec],
-      ...(id===0?[['estopim',down+k('sol')]]:id===2?[['titan',k('sol')]]:[]),['super',h+' + '+spec],['team',(P.simple?.[s]?down:'')+k('team')]
+      ...['special','rush','skill',...(id===0?['estopim']:id===2?['titan']:[]),'super','team'].map(a=>[a,seq(a)])
     ];
     const compact=id===6?' style="height:28px;line-height:1"':' style="height:28px"';
     const rows=guide.map(([a,key,family])=>{
       const o=['light','medium','heavy'].includes(a)?V.golpeSeis(id,V.moves[id][a],family||'P'):V.moves[id][a],extra=['chisel','knee','axe'].includes(a);
-      const label=o.name+(a==='axe'?' (ar)':a==='low'?' (chão)':a==='titan'?' (1 toque)':'');
+      const label=o.name+(a==='axe'?' (ar)':a==='low'?' (chão)':'');
       const fonte=id===6&&a==='team'?' style="font-size:19px"':'';
       return `<div${compact}${extra?' class="ascensaoMove"':''}>${teclaGuia(key)}<span${fonte}>${label}</span><span>${o.damage}</span><span>${o.startup} / ${o.active} / ${o.recovery}</span><span>${o.cost||'–'}</span></div>`;
     }).join('');
@@ -297,11 +300,11 @@
         <p><b>Hell Spider</b> abre os fios à média distância. Se errar, a recuperação deixa uma abertura de 24 quadros.</p>
         <p><b>Jet Burn</b> encurta a distância. Use <b>Hell Curtain</b> de perto para interceptar um salto.</p>
         <small>Prominence Burn · 3 níveis</small>
-        <p><kbd>${l}</kbd> › <kbd>${m}</kbd> › <kbd>${h} + ${spec}</kbd></p>
+        <p><kbd>${l}</kbd> › <kbd>${m}</kbd> › <kbd>${seq('super')}</kbd></p>
         <p>Confirme o direto antes de disparar. O feixe acerta até quatro vezes.</p>
         <small>Plus Ultra · 3 níveis</small>
-        <p><kbd>${P.simple?.[s]?down:''}${k('team')}</kbd> Lance o rival e finalize no alto. Uma reserva pronta ajuda no lançamento.</p>
-      </section>`:forjaTips(g,s,k,id,front)}
+        <p><kbd>${seq('team')}</kbd> Lance o rival e finalize no alto. Uma reserva pronta ajuda no lançamento.</p>
+      </section>`:forjaTips(g,s,k,id,front,seq)}
       ${footer(g,'Frente '+kbd(k(front))+'  •  Quadros de início / ação / recuperação')}`;
   }
   function pause(g){
