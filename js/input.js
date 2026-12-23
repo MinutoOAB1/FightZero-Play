@@ -13,12 +13,12 @@
   const padMap = ()=>map([12,13,14,15,2,3,0,1,9,8,4,6,21,11],[16,17,18,19]);
   V.defaults = () => ({
     keys:[
-      map(['KeyW','KeyS','KeyA','KeyD','KeyF','KeyG','KeyV','KeyB','Escape','KeyC','KeyQ','KeyE','KeyR','KeyX']),
-      map(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyJ','KeyK','Comma','Period','Backspace','KeyP','KeyU','KeyO','ShiftRight','Semicolon'],
+      map(['KeyW','KeyS','KeyA','KeyD','KeyG','KeyY','KeyH','KeyJ','Escape','KeyC','KeyQ','KeyE','KeyR','KeyX']),
+      map(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyK','KeyL','Comma','Period','Backspace','KeyP','KeyU','KeyO','ShiftRight','Semicolon'],
         [null,null,null,null,'Numpad1','Numpad2','Numpad7','Numpad8','Numpad0',null,'NumpadDivide','NumpadMultiply','Numpad5','NumpadAdd'])
     ],pad:[padMap(),padMap()],firstPad:0,
     music:30,sfx:70,voice:55,mute:false,contrast:false,filter:0,shake:0.6,flash:0.6,effects:1,
-    large:false,subtitles:true,layoutVersion:41,size:3,difficulty:1,time:99,stage:0,
+    large:false,subtitles:true,layoutVersion:44,size:3,difficulty:1,time:99,stage:0,
     arcade:null,clears:0,record:0,survival:null,challenges:{},assistHints:true,
     style:0,cel:true,eclipse:true,adaptive:true,announcer:true,chatter:true,intros:true,cinema:true,apresentacao:'on'
   });
@@ -29,6 +29,13 @@
     // Importe a Eclipse 4 anterior apenas na primeira execução, sem escrever no perfil de origem.
     const saved=localStorage.getItem(storageKey)??localStorage.getItem('vespera.rc.prisma.eclipse.v4');
     const data=JSON.parse(saved??localStorage.getItem('vespera.rc.prisma.eclipse.v3')??'{}');
+    // O importador de perfis antigos precisa primeiro reconstruir a R41.
+    // Migrar K para L, J para K e G para Y nessa ordem evita sobrepor os comandos do outro lado.
+    const antigos=[[1,'heavy','KeyK'],[1,'light','KeyJ'],[0,'kickHeavy','KeyB'],
+      [0,'heavy','KeyG'],[0,'light','KeyF'],[0,'kickLight','KeyV']];
+    if(!(data.layoutVersion>=44)){
+      for(const [side,action,code] of antigos)defaults.keys[side][action][0]=code;
+    }
     if(!saved){
       // Mantém progresso e remapeamentos compatíveis. Reserva os novos chutes e comandos de equipe.
       const changed=['kickLight','kickHeavy','tag','a1','a2'];
@@ -83,9 +90,20 @@
         });
       }
     }
-    data.layoutVersion=41;
+
     V.prefs=Object.assign(defaults,data);
-  } catch { V.prefs=defaults; V.persistent=false; }
+    if(!(data.layoutVersion>=44)){
+      const atual=V.defaults().keys,maps=V.prefs.keys;
+      for(const [side,action,old] of antigos){
+        const code=atual[side][action][0];
+        // Só migrar o padrão. Não tomar atalhos principais ou alternativos.
+        if(maps[side][action]?.[0]!==old)continue;
+        if(!maps.some(m=>Object.values(m).some(pair=>pair.includes(code))))
+          maps[side][action][0]=code;
+      }
+    }
+    V.prefs.layoutVersion=44;
+  } catch { V.prefs=V.defaults(); V.persistent=false; }
   // As teclas pertencem a ambos os jogadores. Cada controle é independente.
   // Ao importar perfis antigos, reserve um botão livre sem trocar atalhos existentes.
   for(const device of ['keys','pad']) {
